@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>Wandelvrij</title>
+  <meta name="description" content="Gratis, open-source wandelapp: routes zoeken, plannen, volgen en opnemen. Kaarten en routes van OpenStreetMap.">
+  <meta name="theme-color" content="#1d3b2a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Wandelvrij">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <div id="map" aria-label="Kaart"></div>
+
+  <!-- Kaartknoppen -->
+  <div class="map-tools">
+    <button id="btnLocate" class="round" title="Mijn locatie" aria-label="Mijn locatie">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8" fill="none"/></svg>
+    </button>
+    <button id="btnLayers" class="round" title="Kaartlagen" aria-label="Kaartlagen">
+      <svg viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 13 10 5 10-5" fill="none"/></svg>
+    </button>
+    <button id="btnNodes" class="round" title="Wandelknooppunten" aria-label="Wandelknooppunten tonen">
+      <svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M8 8l8 8" fill="none"/></svg>
+    </button>
+  </div>
+
+  <div id="layerMenu" class="pop hidden">
+    <h3>Kaart</h3>
+    <div id="layerList"></div>
+    <label class="check"><input type="checkbox" id="chkTrails" checked> Wandelroutes-laag (Waymarked Trails)</label>
+  </div>
+
+  <!-- Navigatie-paneel bovenaan -->
+  <div id="navBar" class="navbar hidden" role="status" aria-live="polite">
+    <div class="nav-title" id="navTitle">Route volgen</div>
+    <div class="nav-stats">
+      <div><b id="navDone">0,0</b><span>km gewandeld</span></div>
+      <div><b id="navLeft">–</b><span>km te gaan</span></div>
+      <div><b id="navTime">0:00</b><span>tijd</span></div>
+      <div><b id="navEta">–</b><span>aankomst</span></div>
+    </div>
+    <div class="progress"><i id="navProgress"></i></div>
+    <div id="navAlert" class="nav-alert hidden"></div>
+    <div class="nav-actions">
+      <button id="btnPause" class="ghost">Pauze</button>
+      <button id="btnFollow" class="ghost on">Volgen</button>
+      <button id="btnCompass" class="ghost">Kompas</button>
+      <button id="btnStop" class="danger">Stop</button>
+    </div>
+  </div>
+
+  <!-- Onderblad -->
+  <section id="sheet" class="sheet" data-size="mid">
+    <div class="grip" id="grip" aria-hidden="true"><i></i></div>
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="discover" class="active">Ontdek</button>
+      <button role="tab" data-tab="plan">Plan</button>
+      <button role="tab" data-tab="mine">Mijn routes</button>
+      <button role="tab" data-tab="record">Opnemen</button>
+    </nav>
+
+    <div class="panel" id="tab-discover">
+      <div class="row">
+        <input id="searchPlace" type="search" placeholder="Zoek een plaats (bv. Hoge Kempen)" autocomplete="off">
+        <button id="btnSearchPlace" class="primary">Zoek</button>
+      </div>
+      <div class="chips" id="filterChips">
+        <button data-f="all" class="chip on">Alles</button>
+        <button data-f="short" class="chip">&lt; 8 km</button>
+        <button data-f="mid" class="chip">8–15 km</button>
+        <button data-f="long" class="chip">&gt; 15 km</button>
+        <button data-f="loop" class="chip">Lussen</button>
+        <button data-f="community" class="chip">Gemeenschap</button>
+      </div>
+      <button id="btnSearchArea" class="wide primary">Zoek routes in dit kaartgebied</button>
+      <p class="hint" id="discoverHint">Routes komen van OpenStreetMap en van de Wandelvrij-gemeenschap.</p>
+      <ul class="list" id="routeList"></ul>
+    </div>
+
+    <div class="panel hidden" id="tab-plan">
+      <p class="hint">Tik op de kaart (of op een knooppunt) om punten toe te voegen. De route volgt automatisch wandelpaden.</p>
+      <div class="chips">
+        <button id="planRouteMode" class="chip on" data-mode="paths">Volg paden</button>
+        <button id="planLineMode" class="chip" data-mode="line">Rechte lijn</button>
+        <button id="planLoop" class="chip">Terug naar start</button>
+      </div>
+      <div class="plan-stats">
+        <div><b id="planDist">0,0</b><span>km</span></div>
+        <div><b id="planUp">0</b><span>m stijgen</span></div>
+        <div><b id="planTime">0:00</b><span>geschat</span></div>
+      </div>
+      <div class="row">
+        <button id="planUndo" class="ghost">Ongedaan</button>
+        <button id="planClear" class="ghost">Wissen</button>
+        <button id="planSave" class="primary">Bewaar</button>
+      </div>
+    </div>
+
+    <div class="panel hidden" id="tab-mine">
+      <div class="row">
+        <label class="btn ghost file">GPX importeren<input type="file" id="gpxInput" accept=".gpx,application/gpx+xml,application/xml,text/xml" multiple></label>
+      </div>
+      <div class="stats-card" id="myStats"></div>
+      <h4>Bewaarde routes</h4>
+      <ul class="list" id="myRoutes"></ul>
+      <h4>Gewandeld</h4>
+      <ul class="list" id="myHikes"></ul>
+    </div>
+
+    <div class="panel hidden" id="tab-record">
+      <p class="hint">Neem een wandeling op zonder route. Je spoor wordt bewaard en kan je delen of als route toevoegen.</p>
+      <button id="btnRecord" class="wide primary big">Start opname</button>
+      <p class="hint small">Tip voor iPhone: houd het scherm aan tijdens het wandelen. Safari pauzeert GPS als het scherm vergrendeld is. De Apple Watch-app volgt ook met het scherm uit.</p>
+    </div>
+  </section>
+
+  <!-- Routedetail -->
+  <div id="detail" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="dTitle">
+    <div class="modal-card">
+      <button class="close" data-close aria-label="Sluiten">×</button>
+      <div class="badge" id="dSource"></div>
+      <h2 id="dTitle"></h2>
+      <p id="dDesc" class="muted"></p>
+      <div class="plan-stats">
+        <div><b id="dDist">–</b><span>km</span></div>
+        <div><b id="dUp">–</b><span>m stijgen</span></div>
+        <div><b id="dTime">–</b><span>geschat</span></div>
+        <div><b id="dType">–</b><span>type</span></div>
+      </div>
+      <div class="elev"><svg id="dElev" preserveAspectRatio="none"></svg><span id="dElevLabel" class="muted small">Hoogteprofiel laden…</span></div>
+      <div class="row">
+        <button id="dStart" class="primary big">Start route</button>
+      </div>
+      <div class="row">
+        <button id="dReverse" class="ghost">Omdraaien</button>
+        <button id="dSave" class="ghost">Bewaar</button>
+        <button id="dShare" class="ghost">Deel GPX</button>
+      </div>
+      <div class="row">
+        <button id="dContribute" class="ghost">Voeg toe aan gemeenschap</button>
+        <button id="dDelete" class="ghost danger-text hidden">Verwijder</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Opslaan / bijdragen -->
+  <div id="saveDlg" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="sTitle">
+    <form class="modal-card" id="saveForm">
+      <button type="button" class="close" data-close aria-label="Sluiten">×</button>
+      <h2 id="sTitle">Route bewaren</h2>
+      <label>Naam<input id="sName" required maxlength="80"></label>
+      <label>Beschrijving<textarea id="sDesc" rows="3" maxlength="600" placeholder="Wat maakt deze route mooi? Ondergrond, parkeren, horeca…"></textarea></label>
+      <label>Bewegwijzering
+        <select id="sMarked"><option value="">Onbekend</option><option value="ja">Bewegwijzerd</option><option value="knooppunten">Knooppunten</option><option value="nee">Niet bewegwijzerd</option></select>
+      </label>
+      <div class="row"><button class="primary big" type="submit">Bewaar</button></div>
+    </form>
+  </div>
+
+  <div id="contribDlg" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="cTitle">
+    <div class="modal-card">
+      <button class="close" data-close aria-label="Sluiten">×</button>
+      <h2 id="cTitle">Deel met de gemeenschap</h2>
+      <ol class="steps">
+        <li>Bewaar het GPX-bestand van deze route.</li>
+        <li>Open de uploadpagina op GitHub en sleep het bestand erin.</li>
+        <li>Na nakijken staat je route voor iedereen in de app.</li>
+      </ol>
+      <div class="row">
+        <button id="cDownload" class="primary">1. GPX bewaren</button>
+        <a id="cUpload" class="btn ghost" target="_blank" rel="noopener">2. Open GitHub</a>
+      </div>
+      <p class="muted small" id="cNote"></p>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status"></div>
+
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="js/config.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

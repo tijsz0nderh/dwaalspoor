@@ -1,0 +1,168 @@
+// Geometrie-hulpfuncties. Coördinaten zijn altijd [lat, lon, ele?].
+const R = 6371008.8;
+const rad = (d) => (d * Math.PI) / 180;
+
+export function haversine(a, b) {
+  const dLat = rad(b[0] - a[0]);
+  const dLon = rad(b[1] - a[1]);
+  const s = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(s)));
+}
+
+/** Cumulatieve afstanden (m) per punt. */
+export function cumulative(coords) {
+  const out = new Array(coords.length);
+  let d = 0;
+  for (let i = 0; i < coords.length; i++) {
+    if (i > 0) d += haversine(coords[i - 1], coords[i]);
+    out[i] = d;
+  }
+  return out;
+}
+
+export function length(coords) {
+  const c = cumulative(coords);
+  return c.length ? c[c.length - 1] : 0;
+}
+
+/** Stijgen/dalen met een kleine drempel tegen GPS-ruis. */
+export function climb(coords, threshold = 3) {
+  let up = 0, down = 0, ref = null;
+  for (const p of coords) {
+    if (p[2] == null || Number.isNaN(p[2])) continue;
+    if (ref == null) { ref = p[2]; continue; }
+    const diff = p[2] - ref;
+    if (diff >= threshold) { up += diff; ref = p[2]; }
+    else if (diff <= -threshold) { down -= diff; ref = p[2]; }
+  }
+  return { up: Math.round(up), down: Math.round(down) };
+}
+
+export function isLoop(coords) {
+  if (coords.length < 3) return false;
+  return haversine(coords[0], coords[coords.length - 1]) < 250;
+}
+
+/** Lokale vlakke projectie rond een referentiepunt (meter). */
+function project(p, ref) {
+  const x = rad(p[1] - ref[1]) * R * Math.cos(rad(ref[0]));
+  const y = rad(p[0] - ref[0]) * R;
+  return [x, y];
+}
+
+/**
+ * Dichtstbijzijnde punt op de lijn.
+ * Zoekt rond `hint` (laatste bekende segment) zodat lussen/heen-en-terug correct blijven.
+ * Geeft { dist, along, index } terug.
+ */
+export function nearestOnLine(coords, cum, pos, hint = null, window = 400) {
+  let best = { dist: Infinity, along: 0, index: 0 };
+  let from = 0, to = coords.length - 1;
+  if (hint != null) { from = Math.max(0, hint - 30); to = Math.min(coords.length - 1, hint + window); }
+  const all = hint == null ? [] : null; // eerste keer: alle kandidaten bijhouden
+  const scan = (a, b) => {
+    for (let i = a; i < b; i++) {
+      const A = project(coords[i], pos), B = project(coords[i + 1], pos);
+      const dx = B[0] - A[0], dy = B[1] - A[1];
+      const len2 = dx * dx + dy * dy;
+      let t = len2 ? -(A[0] * dx + A[1] * dy) / len2 : 0;
+      t = Math.max(0, Math.min(1, t));
+      const px = A[0] + t * dx, py = A[1] + t * dy;
+      const d = Math.hypot(px, py);
+      if (all) all.push({ dist: d, along: cum[i] + t * (cum[i + 1] - cum[i]), index: i });
+      if (d < best.dist) best = { dist: d, along: cum[i] + t * (cum[i + 1] - cum[i]), index: i };
+    }
+  };
+  scan(from, to);
+  // Te ver van het venster? Dan de hele lijn doorzoeken.
+  if (hint != null && best.dist > 80) scan(0, coords.length - 1);
+  // Bij de eerste positie (bv. start van een lus = ook het einde) kies het vroegste punt dat even dichtbij ligt.
+  if (all) { const first = all.find((c) => c.dist <= best.dist + 15); if (first) best = first; }
+  return best;
+}
+
+/** Douglas-Peucker vereenvoudiging (tolerantie in meter). */
+export function simplify(coords, tol = 5) {
+  if (coords.length < 3) return coords.slice();
+  const ref = coords[0];
+  const pts = coords.map((c) => project(c, ref));
+  const keep = new Uint8Array(coords.length);
+  keep[0] = keep[coords.length - 1] = 1;
+  const stack = [[0, coords.length - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop();
+    let maxD = 0, idx = -1;
+    const [ax, ay] = pts[a], [bx, by] = pts[b];
+    const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy) || 1;
+    for (let i = a + 1; i < b; i++) {
+      const d = Math.abs(dy * pts[i][0] - dx * pts[i][1] + bx * ay - by * ax) / len;
+      if (d > maxD) { maxD = d; idx = i; }
+    }
+    if (maxD > tol && idx > 0) { keep[idx] = 1; stack.push([a, idx], [idx, b]); }
+  }
+  return coords.filter((_, i) => keep[i]);
+}
+
+/** Gelijkmatig verdeelde steekproef van n punten (voor hoogtedata). */
+export function sample(coords, n) {
+  if (coords.length <= n) return coords.map((c, i) => i);
+  const out = [];
+  for (let i = 0; i < n; i++) out.push(Math.round((i * (coords.length - 1)) / (n - 1)));
+  return out;
+}
+
+export function bearing(a, b) {
+  const y = Math.sin(rad(b[1] - a[1])) * Math.cos(rad(b[0]));
+  const x = Math.cos(rad(a[0])) * Math.sin(rad(b[0])) - Math.sin(rad(a[0])) * Math.cos(rad(b[0])) * Math.cos(rad(b[1] - a[1]));
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}
+
+/** Plak losse wegstukken (OSM-relatie) aan elkaar tot één doorlopende lijn. */
+export function chainSegments(segments) {
+  const segs = segments.filter((s) => s.length > 1).map((s) => s.slice());
+  if (!segs.length) return [];
+  const near = (a, b) => haversine(a, b) < 25;
+  let line = segs.shift();
+  // Oriënteer het eerste stuk richting het volgende.
+  if (segs.length) {
+    const n = segs[0];
+    const endHits = Math.min(haversine(line[line.length - 1], n[0]), haversine(line[line.length - 1], n[n.length - 1]));
+    const startHits = Math.min(haversine(line[0], n[0]), haversine(line[0], n[n.length - 1]));
+    if (startHits < endHits) line.reverse();
+  }
+  while (segs.length) {
+    const end = line[line.length - 1];
+    let bi = -1, rev = false, bd = Infinity;
+    for (let i = 0; i < segs.length; i++) {
+      const s = segs[i];
+      const d1 = haversine(end, s[0]), d2 = haversine(end, s[s.length - 1]);
+      if (d1 < bd) { bd = d1; bi = i; rev = false; }
+      if (d2 < bd) { bd = d2; bi = i; rev = true; }
+      if (bd < 1) break;
+    }
+    const s = segs.splice(bi, 1)[0];
+    if (rev) s.reverse();
+    line = line.concat(near(end, s[0]) ? s.slice(1) : s);
+  }
+  return line;
+}
+
+export function bounds(coords) {
+  let s = 90, w = 180, n = -90, e = -180;
+  for (const [la, lo] of coords) { s = Math.min(s, la); n = Math.max(n, la); w = Math.min(w, lo); e = Math.max(e, lo); }
+  return [[s, w], [n, e]];
+}
+
+// ---- Formattering (Nederlands) ----
+export const km = (m, d = 1) => (m / 1000).toLocaleString("nl-BE", { minimumFractionDigits: d, maximumFractionDigits: d });
+
+export function duration(sec) {
+  sec = Math.max(0, Math.round(sec));
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
+  return `${h}:${String(m).padStart(2, "0")}`;
+}
+
+/** Geschatte wandeltijd in seconden. */
+export function estimate(meters, up, cfg) {
+  return (meters / 1000 / cfg.speedKmh) * 3600 + (up / 100) * cfg.minutesPer100mUp * 60;
+}

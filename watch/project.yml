@@ -1,0 +1,67 @@
+# XcodeGen-project voor de Apple Watch-app + complicatie.
+# Gebruik op een Mac:  brew install xcodegen && cd watch && xcodegen
+# Daarna Wandelvrij.xcodeproj openen in Xcode.
+#
+# Vervang "org.wandelvrij" door je eigen omgekeerde domein (bv. "be.jouwnaam.wandelvrij")
+# als Xcode meldt dat de bundel-ID al bezet is. Pas dan ook de App Group in Shared/SharedState.swift aan.
+name: Wandelvrij
+options:
+  bundleIdPrefix: org.wandelvrij
+  deploymentTarget:
+    watchOS: "10.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: ""   # kies je (gratis) team in Xcode › Signing & Capabilities
+
+targets:
+  WandelvrijWatch:
+    type: application
+    platform: watchOS
+    sources:
+      - WandelvrijWatch
+      - Shared
+    dependencies:
+      - target: WandelvrijWidget
+    info:
+      path: WandelvrijWatch/Info.plist
+      properties:
+        CFBundleDisplayName: Wandelvrij
+        WKApplication: true
+        WKWatchOnly: true
+        WKBackgroundModes: [workout-processing]
+        UIBackgroundModes: [location]
+        NSLocationWhenInUseUsageDescription: "Wandelvrij gebruikt je locatie om routes in de buurt te tonen en je wandeling te volgen."
+        NSHealthShareUsageDescription: "Wandelvrij leest je hartslag tijdens het wandelen."
+        NSHealthUpdateUsageDescription: "Wandelvrij bewaart je wandelingen als training in Gezondheid."
+    entitlements:
+      path: WandelvrijWatch/WandelvrijWatch.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.security.application-groups: [group.org.wandelvrij]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.wandelvrij.watchkitapp
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+
+  WandelvrijWidget:
+    type: app-extension
+    platform: watchOS
+    sources:
+      - WandelvrijWidget
+      - Shared
+    info:
+      path: WandelvrijWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Wandelvrij
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: WandelvrijWidget/WandelvrijWidget.entitlements
+      properties:
+        com.apple.security.application-groups: [group.org.wandelvrij]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.wandelvrij.watchkitapp.widget

@@ -1,0 +1,151 @@
+// Gratis externe diensten: OpenStreetMap (Overpass), BRouter, Open-Meteo, Nominatim.
+import { chainSegments, sample, length, climb, isLoop } from "./geo.js";
+import { parseGPX } from "./gpx.js";
+
+const CFG = window.WANDELVRIJ_CONFIG;
+
+async function fetchJSON(url, opts = {}, timeoutMs = 30000) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const r = await fetch(url, { ...opts, signal: ctrl.signal });
+    if (!r.ok) throw new Error(`Server gaf fout ${r.status}`);
+    return await r.json();
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+async function overpass(query) {
+  let lastErr;
+  for (const ep of CFG.overpass) {
+    try {
+      return await fetchJSON(ep, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: "data=" + encodeURIComponent(query)
+      }, 40000);
+    } catch (e) { lastErr = e; }
+  }
+  throw lastErr || new Error("OpenStreetMap is niet bereikbaar.");
+}
+
+const NETWORK = { iwn: "Internationaal", nwn: "Nationaal", rwn: "Regionaal", lwn: "Lokaal" };
+
+/** Wandelroutes (OSM-relaties) binnen een kaartgebied. */
+export async function findOsmRoutes(b) {
+  const bbox = `${b.getSouth()},${b.getWest()},${b.getNorth()},${b.getEast()}`;
+  const q = `[out:json][timeout:25];relation["type"="route"]["route"~"^(hiking|foot|walking)$"](${bbox});out tags bb 120;`;
+  const data = await overpass(q);
+  return (data.elements || [])
+    .filter((e) => e.tags && (e.tags.name || e.tags.ref))
+    // Knooppuntverbindingen (enkel twee nummers) zijn geen echte routes.
+    .filter((e) => !/^\d{1,3}\s*[-–]\s*\d{1,3}$/.test(e.tags.name || e.tags.ref || ""))
+    .map((e) => {
+      const t = e.tags;
+      const distKm = parseFloat(String(t.distance || "").replace(",", "."));
+      const center = e.bounds ? [(e.bounds.minlat + e.bounds.maxlat) / 2, (e.bounds.minlon + e.bounds.maxlon) / 2] : null;
+      return {
+        id: "osm-" + e.id,
+        osmId: e.id,
+        source: "osm",
+        name: t.name || t.ref,
+        desc: [t.description, t.from && t.to ? `Van ${t.from} naar ${t.to}` : "", t.operator ? `Beheer: ${t.operator}` : ""].filter(Boolean).join(" · "),
+        network: NETWORK[t.network] || "",
+        loop: t.roundtrip === "yes" || undefined,
+        distance: Number.isFinite(distKm) ? distKm * 1000 : null,
+        color: t.colour || null,
+        center,
+        bbox: e.bounds ? [[e.bounds.minlat, e.bounds.minlon], [e.bounds.maxlat, e.bounds.maxlon]] : null
+      };
+    });
+}
+
+/** Volledige geometrie van een OSM-route ophalen en aan elkaar plakken. */
+export async function loadOsmGeometry(osmId) {
+  const q = `[out:json][timeout:40];relation(${osmId});out geom;rel(r);out geom;`;
+  const data = await overpass(q);
+  const rels = new Map((data.elements || []).filter((e) => e.type === "relation").map((e) => [e.id, e]));
+  const main = rels.get(osmId);
+  if (!main) throw new Error("Route niet gevonden.");
+  const segs = [];
+  const collect = (rel, depth = 0) => {
+    for (const m of rel.members || []) {
+      if (m.type === "way" && m.geometry && (!m.role || m.role === "forward" || m.role === "backward" || m.role === "main")) {
+        segs.push(m.geometry.filter(Boolean).map((g) => [g.lat, g.lon]));
+      } else if (m.type === "relation" && depth < 2 && rels.has(m.ref)) {
+        collect(rels.get(m.ref), depth + 1);
+      }
+    }
+  };
+  collect(main);
+  // Sommige relaties gebruiken andere rollen (bv. "alternative"): neem dan alles.
+  if (!segs.length) for (const m of main.members || []) if (m.type === "way" && m.geometry) segs.push(m.geometry.filter(Boolean).map((g) => [g.lat, g.lon]));
+  return chainSegments(segs);
+}
+
+/** Wandelknooppunten (rwn_ref / lwn_ref) in een gebied. */
+export async function findNodes(b) {
+  const bbox = `${b.getSouth()},${b.getWest()},${b.getNorth()},${b.getEast()}`;
+  const q = `[out:json][timeout:20];(node["rwn_ref"](${bbox});node["lwn_ref"](${bbox}););out body 600;`;
+  const data = await overpass(q);
+  return (data.elements || []).map((e) => ({ id: e.id, lat: e.lat, lon: e.lon, ref: e.tags.rwn_ref || e.tags.lwn_ref }));
+}
+
+/** Hoogtes toevoegen via Open-Meteo (max 100 punten per aanvraag). */
+export async function addElevation(coords, maxPoints = 200) {
+  const idx = sample(coords, maxPoints);
+  const out = [];
+  for (let i = 0; i < idx.length; i += 100) {
+    const chunk = idx.slice(i, i + 100);
+    const lat = chunk.map((k) => coords[k][0].toFixed(5)).join(",");
+    const lon = chunk.map((k) => coords[k][1].toFixed(5)).join(",");
+    const d = await fetchJSON(`${CFG.elevation}?latitude=${lat}&longitude=${lon}`);
+    chunk.forEach((k, j) => out.push([coords[k][0], coords[k][1], d.elevation[j]]));
+  }
+  return out; // vereenvoudigd profiel met hoogtes
+}
+
+/** Route langs paden berekenen met BRouter. */
+export async function routeBetween(points) {
+  const lonlats = points.map((p) => `${p[1].toFixed(6)},${p[0].toFixed(6)}`).join("|");
+  const url = `${CFG.brouter}?lonlats=${lonlats}&profile=${CFG.brouterProfile}&alternativeidx=0&format=geojson`;
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), 30000);
+  try {
+    const r = await fetch(url, { signal: ctrl.signal });
+    if (!r.ok) throw new Error((await r.text()).slice(0, 140) || "Routeplanner gaf een fout.");
+    const gj = await r.json();
+    const f = gj.features[0];
+    return f.geometry.coordinates.map((c) => (c.length > 2 ? [c[1], c[0], c[2]] : [c[1], c[0]]));
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+export async function geocode(q) {
+  const url = `${CFG.geocoder}?format=json&limit=6&accept-language=nl&q=${encodeURIComponent(q)}`;
+  const d = await fetchJSON(url);
+  return d.map((p) => ({ name: p.display_name, lat: +p.lat, lon: +p.lon, bbox: p.boundingbox && p.boundingbox.map(Number) }));
+}
+
+/** Routes die de gemeenschap via GitHub heeft toegevoegd. */
+export async function communityIndex() {
+  try {
+    const d = await fetchJSON("routes/index.json", { cache: "no-cache" }, 10000);
+    return (d.routes || []).map((r) => ({ ...r, id: "com-" + r.id, source: "community" }));
+  } catch {
+    return [];
+  }
+}
+
+export async function loadCommunityRoute(r) {
+  const res = await fetch("routes/" + r.file);
+  if (!res.ok) throw new Error("Kon gemeenschapsroute niet laden.");
+  const g = parseGPX(await res.text(), r.name);
+  return g.coords;
+}
+
+export function summarize(coords) {
+  return { distance: length(coords), ...climb(coords), loop: isLoop(coords) };
+}
