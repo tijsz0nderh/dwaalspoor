@@ -147,10 +147,13 @@ export async function addElevation(coords, maxPoints = 200) {
   return out; // vereenvoudigd profiel met hoogtes
 }
 
-/** Route langs paden berekenen met BRouter. */
-export async function routeBetween(points) {
+/**
+ * Route langs paden berekenen met BRouter.
+ * Geeft ook per stuk de OSM-kenmerken terug (wegtype, ondergrond) om varianten te kunnen beoordelen.
+ */
+export async function routeDetailed(points, { alt = 0, profile = CFG.brouterProfile } = {}) {
   const lonlats = points.map((p) => `${p[1].toFixed(6)},${p[0].toFixed(6)}`).join("|");
-  const url = `${CFG.brouter}?lonlats=${lonlats}&profile=${CFG.brouterProfile}&alternativeidx=0&format=geojson`;
+  const url = `${CFG.brouter}?lonlats=${lonlats}&profile=${profile}&alternativeidx=${alt}&format=geojson`;
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), 30000);
   try {
@@ -158,10 +161,42 @@ export async function routeBetween(points) {
     if (!r.ok) throw new Error((await r.text()).slice(0, 140) || "Routeplanner gaf een fout.");
     const gj = await r.json();
     const f = gj.features[0];
-    return f.geometry.coordinates.map((c) => (c.length > 2 ? [c[1], c[0], c[2]] : [c[1], c[0]]));
+    const coords = f.geometry.coordinates.map((c) => (c.length > 2 ? [c[1], c[0], c[2]] : [c[1], c[0]]));
+    const segments = [];
+    const msg = f.properties && f.properties.messages;
+    if (Array.isArray(msg) && msg.length > 1) {
+      const head = msg[0];
+      const iDist = head.indexOf("Distance"), iTags = head.indexOf("WayTags");
+      for (const row of msg.slice(1)) segments.push({ dist: +row[iDist] || 0, tags: parseTags(row[iTags]) });
+    }
+    return { coords, segments };
   } finally {
     clearTimeout(t);
   }
+}
+
+function parseTags(str) {
+  const o = {};
+  for (const kv of String(str || "").split(" ")) { const i = kv.indexOf("="); if (i > 0) o[kv.slice(0, i)] = kv.slice(i + 1); }
+  return o;
+}
+
+export async function routeBetween(points) {
+  return (await routeDetailed(points)).coords;
+}
+
+/** Wandelroutes (OSM-relaties) die over de aangetikte plek lopen. */
+export async function routesAt(lat, lon, radius) {
+  const q = `[out:json][timeout:15];way(around:${Math.round(radius)},${lat.toFixed(6)},${lon.toFixed(6)});rel(bw)["type"="route"]["route"~"^(hiking|foot|walking)$"];out tags bb;`;
+  const data = await overpass(q);
+  return (data.elements || []).filter((e) => e.tags).map((e) => ({
+    id: "osm-" + e.id, osmId: e.id, source: "osm",
+    name: e.tags.name || e.tags.ref || "Naamloze route",
+    network: NETWORK[e.tags.network] || "", loop: e.tags.roundtrip === "yes" || undefined,
+    distance: parseFloat(String(e.tags.distance || "").replace(",", ".")) * 1000 || null,
+    color: e.tags.colour || null,
+    center: e.bounds ? [(e.bounds.minlat + e.bounds.maxlat) / 2, (e.bounds.minlon + e.bounds.maxlon) / 2] : null
+  }));
 }
 
 export async function geocode(q) {

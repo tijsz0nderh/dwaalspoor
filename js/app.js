@@ -3,6 +3,7 @@ import * as G from "./geo.js";
 import { parseGPX, toGPX, slug } from "./gpx.js";
 import { store, uid } from "./store.js";
 import * as S from "./services.js";
+import { generate, score as scoreRoute } from "./generator.js";
 
 const CFG = window.WANDELVRIJ_CONFIG;
 const $ = (id) => document.getElementById(id);
@@ -135,7 +136,8 @@ document.querySelectorAll(".tabs button").forEach((b) => {
     document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("hidden", p.id !== "tab-" + activeTab));
     if (sheet.dataset.size === "min") setSheet("mid");
     if (activeTab === "mine") renderMine();
-    if (activeTab === "plan") { toast("Tik op de kaart om je route te tekenen."); setSheet("min"); }
+    if (activeTab === "plan" && planMode === "draw") { toast("Tik op de kaart om je route te tekenen."); setSheet("min"); }
+    if (activeTab === "plan" && planMode === "auto") setSheet("max");
   };
 });
 
@@ -214,7 +216,7 @@ function renderResults() {
   for (const r of list) {
     const c = r.start || r.center;
     if (!c) continue;
-    L.circleMarker(c, { radius: 7, className: "res-dot" + (r.source === "community" ? " com" : "") })
+    L.circleMarker(c, { radius: 7, bubblingMouseEvents: false, className: "res-dot" + (r.source === "community" ? " com" : "") })
       .bindTooltip(r.name, { direction: "top" })
       .on("click", () => openDetail(r))
       .addTo(listLayer);
@@ -300,7 +302,7 @@ async function openDetail(r, opts = {}) {
   try { await ensureCoords(r); } catch (e) { toast(e.message || "Route laden mislukt."); return; }
   current = r;
   drawRoute(r);
-  $("dSource").textContent = { osm: "OpenStreetMap", community: "Gemeenschap", mine: "Mijn route", plan: "Gepland", hike: "Gewandeld" }[r.source] || "";
+  $("dSource").textContent = { osm: "OpenStreetMap", community: "Gemeenschap", mine: "Mijn route", plan: "Gepland", hike: "Gewandeld", gen: "Automatisch gemaakt" }[r.source] || "";
   $("dTitle").textContent = r.name;
   $("dDesc").textContent = r.desc || "";
   fillDetailStats(r);
@@ -443,10 +445,38 @@ $("saveForm").addEventListener("submit", async (e) => {
 // ------------------------------------------------------------------ plannen
 const plan = { pts: [], segs: [], mode: "paths", markers: [] };
 
+// Eén plek die beslist wat een tik op de kaart doet.
+let planMode = "auto";
+let pickTarget = null; // "start" | "end" tijdens "kies op kaart"
 map.on("click", (e) => {
-  if (activeTab !== "plan" || tracker.active) return;
-  addPlanPoint([e.latlng.lat, e.latlng.lng]);
+  const p = [e.latlng.lat, e.latlng.lng];
+  if (pickTarget) { setGenPoint(pickTarget, p, "Punt op de kaart"); return; }
+  if (tracker.active) return;
+  if (activeTab === "plan" && planMode === "draw") { addPlanPoint(p); return; }
+  routesAtTap(e);
 });
+
+// Aangetikte gekleurde route(s) op de kaart openen.
+let tapBusy = false;
+async function routesAtTap(e) {
+  if (map.getZoom() < 12 || tapBusy) return;
+  tapBusy = true;
+  const z = map.getZoom();
+  const mPerPx = (40075016 * Math.cos((e.latlng.lat * Math.PI) / 180)) / 2 ** (z + 8);
+  try {
+    const found = await S.routesAt(e.latlng.lat, e.latlng.lng, Math.min(150, Math.max(8, mPerPx * 14)));
+    if (!found.length) return;
+    if (found.length === 1) { openDetail(found[0]); return; }
+    results = found;
+    filter = "all";
+    document.querySelectorAll("#filterChips .chip").forEach((x) => x.classList.toggle("on", x.dataset.f === "all"));
+    document.querySelector('.tabs [data-tab="discover"]').click();
+    renderResults();
+    $("discoverHint").textContent = `${found.length} routes lopen over deze plek. Kies er een:`;
+    setSheet("mid");
+  } catch { /* geen verbinding: stil negeren */ }
+  finally { tapBusy = false; }
+}
 
 async function addPlanPoint(p) {
   plan.pts.push(p);
@@ -514,6 +544,169 @@ $("planSave").onclick = () => {
   $("sTitle").textContent = "Geplande route bewaren";
   openModal("saveDlg");
 };
+
+// ------------------------------------------------------------------ routegenerator
+const gen = { kind: "loop", start: null, end: null, surface: "any", style: "scenic", list: [], sel: 0, seed: 1, layer: L.layerGroup().addTo(map), pins: {} };
+
+document.querySelectorAll("[data-planmode]").forEach((b) => b.onclick = () => {
+  planMode = b.dataset.planmode;
+  document.querySelectorAll("[data-planmode]").forEach((x) => x.classList.toggle("on", x === b));
+  $("genForm").classList.toggle("hidden", planMode !== "auto");
+  $("drawPane").classList.toggle("hidden", planMode !== "draw");
+  if (planMode === "draw") { toast("Tik op de kaart om je route te tekenen."); setSheet("min"); }
+});
+document.querySelectorAll("#genKind button").forEach((b) => b.onclick = () => {
+  gen.kind = b.dataset.kind;
+  document.querySelectorAll("#genKind button").forEach((x) => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".ab-only").forEach((el) => el.classList.toggle("hidden", gen.kind !== "ab"));
+  updateKm();
+});
+const chipGroup = (id, key) => $(id).addEventListener("click", (e) => {
+  const b = e.target.closest(".chip"); if (!b) return;
+  gen[key] = b.dataset.v;
+  $(id).querySelectorAll(".chip").forEach((x) => x.classList.toggle("on", x === b));
+  if (gen.list.length) rescore();
+});
+chipGroup("genSurface", "surface");
+chipGroup("genStyle", "style");
+function updateKm() {
+  const ab = gen.kind === "ab", detour = $("genDetour").checked;
+  $("genKm").disabled = ab && !detour;
+  $("genKmOut").textContent = ab && !detour ? "zo kort mogelijk" : `${$("genKm").value} km`;
+  $("kmLabel").textContent = ab ? "Totale afstand" : "Lengte van de lus";
+}
+$("genKm").addEventListener("input", updateKm);
+$("genDetour").addEventListener("change", updateKm);
+updateKm();
+
+document.querySelectorAll(".pick").forEach((b) => b.onclick = () => {
+  pickTarget = pickTarget === b.dataset.pick ? null : b.dataset.pick;
+  document.querySelectorAll(".pick").forEach((x) => x.classList.toggle("on", x.dataset.pick === pickTarget));
+  if (pickTarget) { setSheet("min"); toast(pickTarget === "start" ? "Tik op de kaart waar je wil starten." : "Tik op de kaart waar je naartoe wil."); }
+});
+$("genStart").addEventListener("input", () => { gen.start = null; dropPin("start"); });
+$("genEnd").addEventListener("input", () => { gen.end = null; dropPin("end"); });
+
+function dropPin(which) { if (gen.pins[which]) { gen.layer.removeLayer(gen.pins[which]); gen.pins[which] = null; } }
+function setGenPoint(which, p, label) {
+  gen[which] = p;
+  $(which === "start" ? "genStart" : "genEnd").value = label;
+  dropPin(which);
+  gen.pins[which] = L.marker(p, { icon: L.divIcon({ className: "pin" + (which === "end" ? " end" : ""), html: `<span><b>${which === "start" ? "A" : "B"}</b></span>`, iconSize: [28, 28], iconAnchor: [14, 28] }) }).addTo(gen.layer);
+  pickTarget = null;
+  document.querySelectorAll(".pick").forEach((x) => x.classList.remove("on"));
+  setSheet("max");
+}
+
+async function resolvePoint(which) {
+  if (gen[which]) return gen[which];
+  const txt = $(which === "start" ? "genStart" : "genEnd").value.trim();
+  if (txt && !/^mijn locatie$/i.test(txt)) {
+    const res = await S.geocode(txt);
+    if (!res.length) throw new Error(`“${txt}” niet gevonden.`);
+    setGenPoint(which, [res[0].lat, res[0].lon], res[0].name.split(",").slice(0, 2).join(","));
+    return gen[which];
+  }
+  if (which === "end") throw new Error("Kies een bestemming (typ een plaats of tik op Kaart).");
+  startWatch();
+  if (me.pos) return me.pos.slice(0, 2);
+  const p = await new Promise((ok, ko) => navigator.geolocation
+    ? navigator.geolocation.getCurrentPosition((x) => { updateMe(x); ok(me.pos.slice(0, 2)); }, () => ko(new Error("Geen locatie. Typ een startplaats of kies op de kaart.")), { enableHighAccuracy: true, timeout: 15000 })
+    : ko(new Error("Geen GPS beschikbaar.")));
+  return p;
+}
+
+$("genForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  gen.seed = Math.floor(Math.random() * 1e9);
+  await runGenerator();
+});
+
+async function runGenerator() {
+  const btn = $("genGo"), status = $("genStatus");
+  btn.disabled = true;
+  $("genList").innerHTML = "";
+  gen.layer.eachLayer((l) => { if (!Object.values(gen.pins).includes(l)) gen.layer.removeLayer(l); });
+  try {
+    status.textContent = "Startpunt bepalen…";
+    const start = await resolvePoint("start");
+    const end = gen.kind === "ab" ? await resolvePoint("end") : null;
+    const loop = gen.kind === "loop";
+    const km = loop || $("genDetour").checked ? +$("genKm").value : null;
+    if (end && G.haversine(start, end) > 60000) throw new Error("Bestemming ligt te ver (meer dan 60 km).");
+    status.textContent = "Routes langs paden zoeken… (dit duurt even)";
+    const list = await generate({ start, end, loop, km, surface: gen.surface, style: gen.style, variants: 4, seed: gen.seed },
+      (n) => { status.textContent = `Routes langs paden zoeken… (${n} berekend)`; });
+    if (!list.length) throw new Error("Geen route gevonden. Probeer een andere start of afstand.");
+    gen.list = list;
+    gen.opts = { start, end, loop, km };
+    gen.sel = 0;
+    status.textContent = `${list.length} variant${list.length > 1 ? "en" : ""} gevonden. De beste staat bovenaan. Tik op een variant of op een grijze lijn om te vergelijken.`;
+    setSheet("mid");
+    renderGen(true);
+    setTimeout(() => status.scrollIntoView({ block: "start", behavior: "smooth" }), 300);
+  } catch (err) {
+    status.textContent = err.message || "Route maken mislukte. Heb je internet?";
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function rescore() {
+  // Opnieuw sorteren bij een andere voorkeur, zonder opnieuw te rekenen.
+  const o = gen.opts;
+  const opts = { ...o, surface: gen.surface, style: gen.style, targetMeters: o.km ? o.km * 1000 : null,
+    directMeters: o.end ? G.haversine(o.start, o.end) * 1.3 : null };
+  gen.list.forEach((v) => (v.score = scoreRoute(v.stats, opts)));
+  gen.list.sort((x, y) => y.score - x.score);
+  gen.sel = 0;
+  renderGen(true);
+}
+
+const pct = (x) => (x == null ? "?" : Math.round(x * 100) + "%");
+function genName(v) {
+  const o = gen.opts;
+  if (o.loop) return `Lus van ${G.km(v.stats.length)} km`;
+  const dest = $("genEnd").value.trim() || "bestemming";
+  return `Naar ${dest}`;
+}
+function renderGen(fit) {
+  gen.layer.eachLayer((l) => { if (!Object.values(gen.pins).includes(l)) gen.layer.removeLayer(l); });
+  gen.list.forEach((v, i) => {
+    if (i === gen.sel) return;
+    L.polyline(v.coords, { className: "route-line alt", interactive: true, bubblingMouseEvents: false }).on("click", () => { gen.sel = i; renderGen(false); }).addTo(gen.layer);
+  });
+  const cur = gen.list[gen.sel];
+  L.polyline(cur.coords, { className: "route-casing", interactive: false }).addTo(gen.layer);
+  L.polyline(cur.coords, { className: "route-line", interactive: false }).addTo(gen.layer);
+  if (fit) map.fitBounds(G.bounds(cur.coords), { padding: [30, 30], paddingBottomRight: [20, window.innerHeight * 0.5] });
+  $("genList").innerHTML = gen.list.map((v, i) => {
+    const a = v.stats;
+    const surf = a.paved == null ? "" : `<div class="bar"><i class="u" style="width:${pct(a.unpaved)}"></i><i class="p" style="width:${pct(a.paved)}"></i></div>
+      <span class="legend">${pct(a.unpaved)} onverhard · ${pct(a.paved)} verhard${a.nature != null ? ` · ${pct(a.nature)} paden` : ""}${a.busy > 0.05 ? ` · ${pct(a.busy)} drukkere weg` : ""}</span>`;
+    return `<li><button type="button" class="gen-card${i === gen.sel ? " on" : ""}" data-i="${i}">
+      <b>${i === 0 ? "Beste keuze · " : `Variant ${i + 1} · `}${G.km(a.length)} km</b>
+      <span class="legend">${a.up ? `↑ ${a.up} m · ` : ""}± ${G.duration(G.estimate(a.length, a.up || 0, CFG))} wandelen${a.overlap > 0.1 ? ` · ${pct(a.overlap)} heen en terug` : ""}</span>
+      ${surf}</button></li>`;
+  }).join("") + `<li class="gen-actions"><button type="button" class="ghost" id="genMore">Andere varianten</button><button type="button" class="primary" id="genOpen">Bekijk &amp; start</button></li>`;
+  $("genMore").onclick = () => { gen.seed++; runGenerator(); };
+  $("genOpen").onclick = openGenerated;
+}
+$("genList").addEventListener("click", (e) => {
+  const c = e.target.closest(".gen-card");
+  if (c) { gen.sel = +c.dataset.i; renderGen(false); }
+});
+
+function openGenerated() {
+  const v = gen.list[gen.sel];
+  const a = v.stats;
+  const r = {
+    id: uid(), source: "gen", name: genName(v),
+    desc: a.paved == null ? "Automatisch gemaakt langs wandelpaden." : `Automatisch gemaakt: ${pct(a.unpaved)} onverhard, ${pct(a.paved)} verhard.`,
+    coords: v.coords, distance: a.length, up: v.coords.some((c) => c[2] != null) ? a.up : undefined, loop: gen.opts.loop
+  };
+  openDetail(r);
+}
 
 // ------------------------------------------------------------------ knooppunten
 let nodesOn = false, nodesBusy = false;

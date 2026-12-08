@@ -20,6 +20,8 @@ Kaarten en routes komen van [OpenStreetMap](https://www.openstreetmap.org), de "
 | Waarschuwing als je van de route afwijkt (geluid + gesproken) | ✅ gratis | AllTrails+ (betalend) |
 | Navigeren naar het startpunt, route omdraaien | ✅ | Gaia GPS |
 | Zelf plannen langs wandelpaden (tikken op de kaart) | ✅ | Komoot |
+| **Automatisch een route laten maken**: lus of naar een bestemming, aantal km, verhard/onverhard/gemengd, mooiste of snelste, met varianten | ✅ gratis | Komoot (rondritten), Footpath |
+| Gekleurde routes op de kaart aantikken om ze te openen en te starten | ✅ | Waymarked Trails |
 | **Wandelknooppunten** (Vlaanderen/Nederland) tonen en aanklikken | ✅ | Wandelknooppunt.be |
 | Wandeling opnemen, statistieken per jaar | ✅ | Strava |
 | GPX importeren / exporteren / delen | ✅ | alle |
@@ -58,6 +60,16 @@ git push -u origin main
 ```
 
 Lokaal testen op je computer: `python3 -m http.server 8000` en open `http://localhost:8000`.
+
+## Automatisch een route laten maken
+
+Ga naar **Plan › Automatisch**:
+- **Lus** of **Naar een bestemming**. Start op je locatie, een plaats die je typt, of een punt op de kaart.
+- **Afstand** van 2 tot 40 km. Bij een bestemming kun je een omweg vragen om aan je aantal km te komen.
+- **Ondergrond**: maakt niet uit, onverhard, gemengd of verhard.
+- **Voorkeur**: *mooiste* (veel paden, weinig drukke wegen, zo weinig mogelijk heen-en-terug) of *snelste* (zo kort en direct mogelijk).
+
+De app legt tussenpunten rond je start, laat [BRouter](https://brouter.de) er een wandelroute langs paden door berekenen en past de lengte aan tot ze klopt. Dan beoordeelt hij elke variant op de ondergrond en het type pad uit OpenStreetMap. Je krijgt 4 varianten met een balk voor verhard en onverhard. Tik op *Andere varianten* voor nieuwe voorstellen.
 
 ## GPX-bestanden van andere sites gebruiken (wandelknooppunt.be, routen.be, ANWB…)
 

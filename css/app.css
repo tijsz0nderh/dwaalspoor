@@ -103,6 +103,33 @@ h4 { margin: 18px 2px 6px; font-size: 14px; color: var(--muted); font-weight: 60
 .wide-file small { font-weight: 400; font-size: 12px; color: var(--muted); }
 .place-hit { border-style: dashed; }
 
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--line); border-radius: 12px; padding: 3px; margin: 4px 0 10px; }
+.seg button { border: 0; background: none; min-height: 38px; border-radius: 9px; font-weight: 600; font-size: 14px; color: var(--muted); cursor: pointer; }
+.seg button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+.small-seg button { min-height: 34px; font-size: 13px; }
+.fld { display: grid; gap: 6px; margin: 10px 0; font-weight: 600; font-size: 14px; }
+.fld-head { display: flex; justify-content: space-between; align-items: baseline; }
+.fld-head output { font-size: 18px; font-variant-numeric: tabular-nums; }
+.fld-title { display: block; }
+.row.tight { margin: 0; flex-wrap: nowrap; }
+.row.tight input { flex: 1 1 auto; }
+.row.tight .pick { flex: 0 0 auto; padding: 0 12px; }
+.pick.on { background: var(--route); border-color: var(--route); color: #fff; }
+.chips.wrap { flex-wrap: wrap; overflow: visible; }
+input[type=range] { width: 100%; accent-color: var(--forest); min-height: 32px; }
+.gen-card { display: grid; gap: 4px; width: 100%; text-align: left; padding: 12px; border-radius: 14px; border: 2px solid var(--line); background: var(--card); cursor: pointer; }
+.gen-card.on { border-color: var(--route); }
+.gen-card b { font-size: 17px; }
+.bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--line); }
+.bar i { display: block; height: 100%; }
+.bar .p { background: #8d99a6; } .bar .u { background: #a8743a; }
+.legend { font-size: 12px; color: var(--muted); }
+.gen-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.pin span { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--forest); border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+.pin span b { transform: rotate(45deg); color: #fff; font-size: 12px; }
+.pin.end span { background: #c62828; }
+.route-line.alt { stroke: #6b7c8f; stroke-width: 4; stroke-opacity: .7; }
+
 /* ---------- navigatiebalk ---------- */
 .navbar { position: fixed; top: 0; left: 0; right: 0; z-index: 800; background: var(--forest); color: #fff;
   padding: calc(10px + var(--safe-top)) 14px 12px; box-shadow: 0 4px 20px rgba(0,0,0,.25); max-width: 640px; margin: 0 auto; border-radius: 0 0 20px 20px; }

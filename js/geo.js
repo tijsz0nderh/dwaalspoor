@@ -166,3 +166,11 @@ export function duration(sec) {
 export function estimate(meters, up, cfg) {
   return (meters / 1000 / cfg.speedKmh) * 3600 + (up / 100) * cfg.minutesPer100mUp * 60;
 }
+
+/** Punt op afstand (m) en richting (graden) van p. */
+export function destination(p, brg, dist) {
+  const d = dist / R, b = rad(brg), la = rad(p[0]), lo = rad(p[1]);
+  const la2 = Math.asin(Math.sin(la) * Math.cos(d) + Math.cos(la) * Math.sin(d) * Math.cos(b));
+  const lo2 = lo + Math.atan2(Math.sin(b) * Math.sin(d) * Math.cos(la), Math.cos(d) - Math.sin(la) * Math.sin(la2));
+  return [(la2 * 180) / Math.PI, (((lo2 * 180) / Math.PI + 540) % 360) - 180];
+}

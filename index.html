@@ -87,6 +87,56 @@
     </div>
 
     <div class="panel hidden" id="tab-plan">
+      <div class="seg" role="tablist">
+        <button class="on" data-planmode="auto">Automatisch</button>
+        <button data-planmode="draw">Zelf tekenen</button>
+      </div>
+
+      <form id="genForm" class="gen">
+        <div class="seg small-seg" id="genKind">
+          <button type="button" class="on" data-kind="loop">Lus</button>
+          <button type="button" data-kind="ab">Naar een bestemming</button>
+        </div>
+
+        <label class="fld">Start
+          <div class="row tight">
+            <input id="genStart" placeholder="Mijn locatie" autocomplete="off">
+            <button type="button" class="ghost pick" data-pick="start" title="Kies op de kaart">Kaart</button>
+          </div>
+        </label>
+        <label class="fld ab-only hidden">Bestemming
+          <div class="row tight">
+            <input id="genEnd" placeholder="Plaats, adres of kies op kaart" autocomplete="off">
+            <button type="button" class="ghost pick" data-pick="end" title="Kies op de kaart">Kaart</button>
+          </div>
+        </label>
+
+        <div class="fld">
+          <div class="fld-head"><span id="kmLabel">Afstand</span><output id="genKmOut">8 km</output></div>
+          <label class="check ab-only hidden"><input type="checkbox" id="genDetour"> Ik wil een omweg maken</label>
+          <input type="range" id="genKm" min="2" max="40" step="1" value="8" aria-labelledby="kmLabel">
+        </div>
+
+        <div class="fld"><span class="fld-title">Ondergrond</span>
+          <div class="chips wrap" id="genSurface">
+            <button type="button" class="chip on" data-v="any">Maakt niet uit</button>
+            <button type="button" class="chip" data-v="unpaved">Onverhard</button>
+            <button type="button" class="chip" data-v="mixed">Gemengd</button>
+            <button type="button" class="chip" data-v="paved">Verhard</button>
+          </div>
+        </div>
+        <div class="fld"><span class="fld-title">Voorkeur</span>
+          <div class="chips wrap" id="genStyle">
+            <button type="button" class="chip on" data-v="scenic">Mooiste (natuur, rustig)</button>
+            <button type="button" class="chip" data-v="fast">Snelste (kortst, direct)</button>
+          </div>
+        </div>
+        <button type="submit" class="wide primary big" id="genGo">Genereer route</button>
+        <p class="hint" id="genStatus"></p>
+        <ul class="list" id="genList"></ul>
+      </form>
+
+      <div id="drawPane" class="hidden">
       <p class="hint">Tik op de kaart (of op een knooppunt) om punten toe te voegen. De route volgt automatisch wandelpaden.</p>
       <div class="chips">
         <button id="planRouteMode" class="chip on" data-mode="paths">Volg paden</button>
@@ -102,6 +152,7 @@
         <button id="planUndo" class="ghost">Ongedaan</button>
         <button id="planClear" class="ghost">Wissen</button>
         <button id="planSave" class="primary">Bewaar</button>
+      </div>
       </div>
     </div>
 

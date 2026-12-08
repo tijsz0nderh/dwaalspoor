@@ -1,8 +1,8 @@
 // Service worker: app werkt offline, bekeken kaarttegels blijven bewaard.
-const VERSION = "wandelvrij-v2";
+const VERSION = "wandelvrij-v3";
 const APP = [
   "./", "index.html", "manifest.webmanifest", "css/app.css",
-  "js/config.js", "js/app.js", "js/geo.js", "js/gpx.js", "js/store.js", "js/services.js",
+  "js/config.js", "js/app.js", "js/geo.js", "js/gpx.js", "js/store.js", "js/services.js", "js/generator.js",
   "vendor/leaflet/leaflet.js", "vendor/leaflet/leaflet.css",
   "icons/icon-192.png", "icons/apple-touch-icon.png"
 ];
