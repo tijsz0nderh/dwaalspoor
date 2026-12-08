@@ -1,0 +1,35 @@
+# Bouwt de Apple Watch-app op een gratis Mac van GitHub (geen eigen Mac nodig).
+# Zo zie je meteen of de code compileert. Fouten staan in het tabblad "Actions".
+name: Apple Watch-app bouwen
+
+on:
+  push:
+    paths: ["watch/**", ".github/workflows/watch.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode-versie
+        run: sudo xcode-select -s /Applications/Xcode_16.4.app || true; xcodebuild -version
+      - name: XcodeGen installeren
+        run: brew install xcodegen
+      - name: Project maken
+        working-directory: watch
+        run: xcodegen
+      - name: Bouwen voor de watchOS-simulator
+        working-directory: watch
+        run: |
+          set -o pipefail
+          xcodebuild -project Wandelvrij.xcodeproj -scheme WandelvrijWatch \
+            -destination 'generic/platform=watchOS Simulator' \
+            -configuration Debug CODE_SIGNING_ALLOWED=NO build | tee build.log | grep -E "error:|warning:|BUILD" || true
+          grep -q "BUILD SUCCEEDED" build.log
+      - name: Bouwlog bewaren
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: watch-build-log
+          path: watch/build.log

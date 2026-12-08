@@ -12,6 +12,8 @@ Kaarten en routes komen van [OpenStreetMap](https://www.openstreetmap.org), de "
 | Functie | Wandelvrij | Vergelijkbaar met |
 |---|---|---|
 | Routes in de buurt zoeken (OSM-wandelroutes + gemeenschapsroutes) | ✅ gratis | AllTrails, Wikiloc |
+| Zoeken op routenaam (bv. "GR 5", "Muziekbos") in de databank van Waymarked Trails / OpenStreetMap | ✅ | AllTrails |
+| GPX van wandelknooppunt.be, routen.be, ANWB… openen en meteen starten | ✅ | Komoot (betalend per regio) |
 | Filteren op afstand, lussen, gemeenschap | ✅ | AllTrails |
 | Routedetail met afstand, stijgen, geschatte tijd, hoogteprofiel | ✅ | Komoot |
 | Route volgen met GPS, km te gaan, aankomsttijd, voortgangsbalk | ✅ gratis | AllTrails+ (betalend) |
@@ -57,6 +59,14 @@ git push -u origin main
 
 Lokaal testen op je computer: `python3 -m http.server 8000` en open `http://localhost:8000`.
 
+## GPX-bestanden van andere sites gebruiken (wandelknooppunt.be, routen.be, ANWB…)
+
+1. Maak of kies je route op de website en tik op **GPX downloaden** in Safari. Het bestand komt in *Bestanden › Downloads*.
+2. Open Wandelvrij › **Ontdek** › **GPX-bestand openen** › kies het bestand.
+3. De route opent meteen. Tik op **Start route**. Ze blijft ook bewaard in *Mijn routes*.
+
+Deel zulke bestanden niet in de gemeenschapsmap, tenzij de maker daar toestemming voor geeft.
+
 ## Routes toevoegen (voor iedereen)
 
 Elke gemeenschapsroute is gewoon een GPX-bestand in de map [`routes/`](routes/).
@@ -70,7 +80,9 @@ Je kunt ook rechtstreeks in **OpenStreetMap** wandelroutes toevoegen of verbeter
 
 ## Apple Watch-app
 
-Zie [`watch/README.md`](watch/README.md). Hiervoor heb je een Mac met Xcode nodig.
+Zie [`watch/README.md`](watch/README.md). Bij elke wijziging bouwt GitHub de Watch-app gratis op een Mac in de cloud
+(`.github/workflows/watch.yml`). Zo weet je zonder eigen Mac of de code werkt. Om hem op je horloge te zetten heb je wél
+een Mac met Xcode nodig, of een Apple Developer-account om hem via TestFlight te verspreiden.
 
 ## Hoe zit het in elkaar?
 

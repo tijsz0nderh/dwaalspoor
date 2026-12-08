@@ -225,21 +225,38 @@ $("routeList").addEventListener("click", (e) => {
   if (b) openDetail(results.find((r) => r.id === b.dataset.id));
 });
 
-// Plaats zoeken
-$("btnSearchPlace").onclick = searchPlace;
-$("searchPlace").addEventListener("keydown", (e) => { if (e.key === "Enter") searchPlace(); });
-async function searchPlace() {
+// Zoeken op routenaam én plaats
+$("btnSearchPlace").onclick = searchText;
+$("searchPlace").addEventListener("keydown", (e) => { if (e.key === "Enter") searchText(); });
+let placeHit = null;
+async function searchText() {
   const q = $("searchPlace").value.trim();
-  if (!q) return;
-  try {
-    const res = await S.geocode(q);
-    if (!res.length) { toast("Niets gevonden."); return; }
-    const p = res[0];
-    if (p.bbox) map.fitBounds([[p.bbox[0], p.bbox[2]], [p.bbox[1], p.bbox[3]]], { maxZoom: 14 });
-    else map.setView([p.lat, p.lon], 13);
-    $("searchPlace").blur();
-    setTimeout(searchArea, 400);
-  } catch { toast("Zoeken lukt niet zonder internet."); }
+  if (q.length < 2) return;
+  $("searchPlace").blur();
+  $("discoverHint").textContent = `Zoeken naar “${q}”…`;
+  const area = map.getBounds().pad(map.getZoom() > 10 ? 3 : 0.5);
+  const [routes, places] = await Promise.allSettled([S.searchRoutesByName(q, area), S.geocode(q)]);
+  const found = routes.status === "fulfilled" ? routes.value : [];
+  placeHit = places.status === "fulfilled" && places.value.length ? places.value[0] : null;
+  results = found;
+  filter = "all";
+  document.querySelectorAll("#filterChips .chip").forEach((x) => x.classList.toggle("on", x.dataset.f === "all"));
+  renderResults();
+  if (placeHit) {
+    const short = placeHit.name.split(",").slice(0, 2).join(",");
+    $("routeList").insertAdjacentHTML("afterbegin", `<li><button class="item place-hit" id="goPlace"><i class="sw" style="background:var(--forest)"></i><span><b>Routes rond ${esc(short)}</b><small>Toon de kaart hier en zoek alle routes in de buurt</small></span></button></li>`);
+    $("goPlace").onclick = () => goToPlace(placeHit);
+  }
+  $("discoverHint").textContent = found.length
+    ? `${found.length} route${found.length > 1 ? "s" : ""} met “${q}” in de naam. Tik om te bekijken.`
+    : placeHit ? "Geen route met die naam, wel een plaats." : "Niets gevonden. Probeer een andere naam of zoek op de kaart.";
+  if (!found.length && placeHit) goToPlace(placeHit);
+  setSheet(found.length ? "max" : "mid");
+}
+function goToPlace(p) {
+  if (p.bbox) map.fitBounds([[p.bbox[0], p.bbox[2]], [p.bbox[1], p.bbox[3]]], { maxZoom: 13 });
+  else map.setView([p.lat, p.lon], 13);
+  setTimeout(searchArea, 400);
 }
 
 // ------------------------------------------------------------------ routedetail
@@ -554,22 +571,38 @@ $("myHikes").addEventListener("click", (e) => {
   if (b) openDetail(mineCache.hikes.find((r) => r.id === b.dataset.hike));
 });
 
-$("gpxInput").addEventListener("change", async (e) => {
-  let n = 0;
-  for (const f of e.target.files) {
+// GPX openen (bv. van wandelknooppunt.be, routen.be, ANWB…). Werkt vanuit Ontdek en Mijn routes.
+async function importGpxFiles(files) {
+  const added = [];
+  for (const f of files) {
     try {
-      const g = parseGPX(await f.text(), f.name.replace(/\.gpx$/i, ""));
+      const text = await f.text();
+      const g = parseGPX(text, f.name.replace(/\.(gpx|xml)$/i, "").replace(/[_-]+/g, " "));
+      if (g.coords.length < 2) throw new Error("te weinig punten");
       const s = S.summarize(g.coords);
-      await store.put("routes", {
+      const r = {
         id: uid(), source: "mine", saved: true, name: g.name, desc: g.desc, coords: g.coords,
         distance: s.distance, up: g.coords.some((c) => c[2] != null) ? s.up : undefined, down: s.down, loop: s.loop, created: Date.now(), origin: "gpx"
-      });
-      n++;
+      };
+      await store.put("routes", r);
+      added.push(r);
     } catch (err) { toast(`${f.name}: ${err.message}`, 5000); }
   }
-  e.target.value = "";
-  if (n) toast(`${n} route${n > 1 ? "s" : ""} geïmporteerd.`);
   renderMine();
+  if (added.length === 1) openDetail(added[0]); // meteen klaar om te starten
+  else if (added.length > 1) toast(`${added.length} routes toegevoegd aan Mijn routes.`);
+}
+document.querySelectorAll(".gpx-pick").forEach((inp) => inp.addEventListener("change", async (e) => {
+  const files = Array.from(e.target.files || []);
+  e.target.value = "";
+  if (files.length) await importGpxFiles(files);
+}));
+// Op een computer: GPX-bestand op de kaart slepen.
+window.addEventListener("dragover", (e) => e.preventDefault());
+window.addEventListener("drop", (e) => {
+  e.preventDefault();
+  const files = Array.from(e.dataTransfer?.files || []).filter((f) => /\.(gpx|xml)$/i.test(f.name));
+  if (files.length) importGpxFiles(files);
 });
 
 // ------------------------------------------------------------------ volgen & opnemen

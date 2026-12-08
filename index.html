@@ -69,9 +69,10 @@
 
     <div class="panel" id="tab-discover">
       <div class="row">
-        <input id="searchPlace" type="search" placeholder="Zoek een plaats (bv. Hoge Kempen)" autocomplete="off">
+        <input id="searchPlace" type="search" placeholder="Zoek een route of plaats (bv. GR 5, Muziekbos)" autocomplete="off" enterkeyhint="search">
         <button id="btnSearchPlace" class="primary">Zoek</button>
       </div>
+      <label class="btn ghost file wide-file">GPX-bestand openen<small>bv. gedownload van wandelknooppunt.be</small><input type="file" class="gpx-pick" multiple></label>
       <div class="chips" id="filterChips">
         <button data-f="all" class="chip on">Alles</button>
         <button data-f="short" class="chip">&lt; 8 km</button>
@@ -106,7 +107,7 @@
 
     <div class="panel hidden" id="tab-mine">
       <div class="row">
-        <label class="btn ghost file">GPX importeren<input type="file" id="gpxInput" accept=".gpx,application/gpx+xml,application/xml,text/xml" multiple></label>
+        <label class="btn ghost file">GPX importeren<input type="file" id="gpxInput" class="gpx-pick" multiple></label>
       </div>
       <div class="stats-card" id="myStats"></div>
       <h4>Bewaarde routes</h4>

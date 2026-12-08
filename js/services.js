@@ -61,8 +61,49 @@ export async function findOsmRoutes(b) {
     });
 }
 
-/** Volledige geometrie van een OSM-route ophalen en aan elkaar plakken. */
+const GROUP = { INT: "Internationaal", NAT: "Nationaal", REG: "Regionaal", LOC: "Lokaal" };
+
+/**
+ * Routes zoeken op naam (bv. "GR 5", "Kempen", "Muziekbos").
+ * Eerst via Waymarked Trails (snel, wereldwijd), anders via Overpass binnen het opgegeven gebied.
+ */
+export async function searchRoutesByName(q, b) {
+  try {
+    const d = await fetchJSON(`${CFG.waymarked}/list/search?query=${encodeURIComponent(q)}&limit=40`, {}, 12000);
+    const res = (d.results || []).filter((r) => r.type === "relation" && r.name);
+    if (res.length) {
+      return res.map((r) => ({
+        id: "osm-" + r.id, osmId: r.id, source: "osm",
+        name: r.name + (r.ref && !r.name.includes(r.ref) ? ` (${r.ref})` : ""),
+        network: GROUP[r.group] || "",
+        loop: r.linear === "no" || undefined,
+        distance: null
+      }));
+    }
+  } catch { /* val terug op Overpass */ }
+  const safe = q.replace(/[\\^$.*+?()[\]{}|"]/g, "\\\\$&");
+  const bbox = `${b.getSouth()},${b.getWest()},${b.getNorth()},${b.getEast()}`;
+  const data = await overpass(`[out:json][timeout:25];relation["type"="route"]["route"~"^(hiking|foot|walking)$"]["name"~"${safe}",i](${bbox});out tags bb 60;`);
+  return (data.elements || []).filter((e) => e.tags && e.tags.name).map((e) => ({
+    id: "osm-" + e.id, osmId: e.id, source: "osm", name: e.tags.name,
+    network: NETWORK[e.tags.network] || "", loop: e.tags.roundtrip === "yes" || undefined,
+    distance: parseFloat(String(e.tags.distance || "").replace(",", ".")) * 1000 || null,
+    center: e.bounds ? [(e.bounds.minlat + e.bounds.maxlat) / 2, (e.bounds.minlon + e.bounds.maxlon) / 2] : null
+  }));
+}
+
+/** Volledige geometrie van een OSM-route: eerst Overpass, anders het GPX-bestand van Waymarked Trails. */
 export async function loadOsmGeometry(osmId) {
+  try {
+    const line = await loadOsmGeometryOverpass(osmId);
+    if (line.length > 1) return line;
+  } catch (e) { /* probeer het alternatief */ }
+  const r = await fetch(`${CFG.waymarked}/details/relation/${osmId}/gpx`);
+  if (!r.ok) throw new Error("Route kon niet geladen worden.");
+  return parseGPX(await r.text()).coords;
+}
+
+async function loadOsmGeometryOverpass(osmId) {
   const q = `[out:json][timeout:40];relation(${osmId});out geom;rel(r);out geom;`;
   const data = await overpass(q);
   const rels = new Map((data.elements || []).filter((e) => e.type === "relation").map((e) => [e.id, e]));

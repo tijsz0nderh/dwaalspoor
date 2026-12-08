@@ -99,6 +99,9 @@ h4 { margin: 18px 2px 6px; font-size: 14px; color: var(--muted); font-weight: 60
 
 .file { position: relative; overflow: hidden; }
 .file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.wide-file { width: 100%; flex-direction: column; gap: 0; min-height: 52px; margin: 4px 0 8px; border-style: dashed; border-width: 2px; }
+.wide-file small { font-weight: 400; font-size: 12px; color: var(--muted); }
+.place-hit { border-style: dashed; }
 
 /* ---------- navigatiebalk ---------- */
 .navbar { position: fixed; top: 0; left: 0; right: 0; z-index: 800; background: var(--forest); color: #fff;

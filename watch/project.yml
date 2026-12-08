@@ -20,6 +20,7 @@ targets:
   WandelvrijWatch:
     type: application
     platform: watchOS
+    scheme: {}
     sources:
       - WandelvrijWatch
       - Shared

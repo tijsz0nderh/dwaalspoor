@@ -20,6 +20,7 @@ window.WANDELVRIJ_CONFIG = {
     "https://overpass.kumi.systems/api/interpreter"
   ],
   brouter: "https://brouter.de/brouter",
+  waymarked: "https://hiking.waymarkedtrails.org/api/v1",
   brouterProfile: "hiking-mountain",
   elevation: "https://api.open-meteo.com/v1/elevation",
   geocoder: "https://nominatim.openstreetmap.org/search",
