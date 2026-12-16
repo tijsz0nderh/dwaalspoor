@@ -194,3 +194,19 @@ body.navigating .toast { top: auto; bottom: calc(130px + var(--safe-bottom)); }
   .leaflet-top.leaflet-left { left: 450px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ---------- smartphone ---------- */
+.grip { min-height: 30px; touch-action: none; }
+.tabs button, .seg button { min-height: 44px; touch-action: manipulation; }
+.chip { min-height: 44px; border-radius: 22px; }
+.wp { display: grid; place-items: center; background: none; border: 0; }
+.wp span { width: 28px; height: 28px; margin: 0; display: grid; place-items: center; }
+#switchDlg { display: flex; }
+#switchDlg.hidden { display: none; }
+#drawPane:not(.hidden) { display: flex; flex-direction: column; }
+#drawPane .hint, #drawPane .chips { order: 1; flex: none; }
+body.drawing .sheet[data-size="min"] { height: calc(250px + var(--safe-bottom)); }
+@media (orientation: landscape) and (max-height: 500px) {
+  .sheet, .sheet[data-size] { right: auto; margin: 0; width: min(360px, 50vw); height: 100dvh; }
+  body.drawing .sheet[data-size="min"] { height: 100dvh; }
+}

@@ -134,6 +134,7 @@ document.querySelectorAll(".tabs button").forEach((b) => {
     activeTab = b.dataset.tab;
     document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("active", x === b));
     document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("hidden", p.id !== "tab-" + activeTab));
+    document.body.classList.toggle("drawing", activeTab === "plan" && planMode === "draw");
     if (sheet.dataset.size === "min") setSheet("mid");
     if (activeTab === "mine") renderMine();
     if (activeTab === "plan" && planMode === "draw") { toast("Tik op de kaart om je route te tekenen."); setSheet("min"); }
@@ -478,13 +479,59 @@ async function routesAtTap(e) {
   finally { tapBusy = false; }
 }
 
-async function addPlanPoint(p) {
+// Alle wijzigingen lopen na elkaar, zodat snel tikken niets door elkaar gooit.
+let planQueue = Promise.resolve();
+const planHistory = [];
+function editPlan(fn) {
+  planQueue = planQueue.then(async () => {
+    const before = { pts: plan.pts.slice(), segs: plan.segs.slice() };
+    await fn(); planHistory.push(before); map.closePopup(); renderPlan();
+  }).catch(() => toast("Aanpassen mislukte."));
+  return planQueue;
+}
+const addPlanPoint = (p) => editPlan(async () => {
+  if (plan.pts.length) plan.segs.push(await segment(plan.pts[plan.pts.length - 1], p));
   plan.pts.push(p);
-  if (plan.pts.length > 1) {
-    const a = plan.pts[plan.pts.length - 2];
-    plan.segs.push(await segment(a, p));
+});
+const insertPoint = (k, p) => editPlan(async () => {
+  const two = [await segment(plan.pts[k], p), await segment(p, plan.pts[k + 1])];
+  plan.pts.splice(k + 1, 0, p); plan.segs.splice(k, 1, ...two);
+});
+const removePoint = (i) => editPlan(async () => {
+  const last = plan.pts.length - 1;
+  if (i > 0 && i < last) plan.segs.splice(i - 1, 2, await segment(plan.pts[i - 1], plan.pts[i + 1]));
+  else if (i === 0) plan.segs.shift();
+  else plan.segs.pop();
+  plan.pts.splice(i, 1);
+});
+const movePoint = (i, p) => editPlan(async () => {
+  const prev = i > 0 ? await segment(plan.pts[i - 1], p) : null;
+  const next = i < plan.pts.length - 1 ? await segment(p, plan.pts[i + 1]) : null;
+  if (prev) plan.segs[i - 1] = prev;
+  if (next) plan.segs[i] = next;
+  plan.pts[i] = p;
+});
+
+// Een automatische route omzetten naar bewerkbare punten, zonder de lijn te veranderen.
+function adoptRoute(coords) {
+  const cum = G.cumulative(coords), total = cum[cum.length - 1];
+  const n = Math.max(2, Math.min(10, Math.round(total / 1000)));
+  const idx = [0];
+  for (let k = 1; k < n; k++) {
+    const i = cum.findIndex((d) => d >= (total * k) / n);
+    if (i > idx[idx.length - 1] && i < coords.length - 1) idx.push(i);
   }
+  idx.push(coords.length - 1);
+  plan.pts = idx.map((i) => coords[i].slice(0, 2));
+  plan.segs = idx.slice(1).map((end, k) => coords.slice(idx[k], end + 1));
+  planHistory.length = 0;
   renderPlan();
+}
+
+function clearGenerated() {
+  Object.values(gen.pins).forEach((p) => p && gen.layer.removeLayer(p));
+  gen.pins = {}; gen.layer.clearLayers(); gen.list = [];
+  $("genList").innerHTML = ""; $("genStatus").textContent = "";
 }
 
 async function segment(a, b) {
@@ -506,8 +553,20 @@ function renderPlan() {
     L.polyline(coords, { className: "route-casing", interactive: false }).addTo(planLayer);
     L.polyline(coords, { className: "route-line plan", interactive: false }).addTo(planLayer);
   }
+  // Brede onzichtbare lijn: tik erop om daar een punt tussen te zetten.
+  plan.segs.forEach((seg, k) => {
+    L.polyline(seg, { weight: 28, opacity: 0, bubblingMouseEvents: false })
+      .on("click", (e) => insertPoint(k, [e.latlng.lat, e.latlng.lng])).addTo(planLayer);
+  });
   plan.pts.forEach((p, i) => {
-    L.marker(p, { icon: L.divIcon({ className: "wp", html: `<span>${i + 1}</span>`, iconSize: [24, 24] }) }).addTo(planLayer);
+    const m = L.marker(p, { draggable: true, icon: L.divIcon({ className: "wp", html: `<span>${i + 1}</span>`, iconSize: [40, 40] }) }).addTo(planLayer);
+    m.on("dragend", () => { const q = m.getLatLng(); movePoint(i, [q.lat, q.lng]); });
+    m.on("click", () => {
+      const btn = document.createElement("button");
+      btn.className = "danger"; btn.textContent = `Wis punt ${i + 1}`;
+      btn.onclick = () => removePoint(i);
+      L.popup({ offset: [0, -12], closeButton: false }).setLatLng(m.getLatLng()).setContent(btn).openOn(map);
+    });
   });
   const d = G.length(coords);
   const up = G.climb(coords).up;
@@ -523,12 +582,13 @@ document.querySelectorAll("[data-mode]").forEach((b) => {
   };
 });
 $("planUndo").onclick = () => {
-  if (!plan.pts.length) return;
-  plan.pts.pop();
-  if (plan.segs.length >= plan.pts.length && plan.segs.length) plan.segs.pop();
-  renderPlan();
+  planQueue = planQueue.then(() => {
+    const prev = planHistory.pop();
+    if (!prev) return;
+    Object.assign(plan, prev); map.closePopup(); renderPlan();
+  });
 };
-$("planClear").onclick = () => { plan.pts = []; plan.segs = []; renderPlan(); };
+$("planClear").onclick = () => editPlan(async () => { plan.pts = []; plan.segs = []; });
 $("planLoop").onclick = async () => {
   if (plan.pts.length < 2) { toast("Zet eerst minstens twee punten."); return; }
   await addPlanPoint(plan.pts[0].slice());
@@ -548,13 +608,24 @@ $("planSave").onclick = () => {
 // ------------------------------------------------------------------ routegenerator
 const gen = { kind: "loop", start: null, end: null, surface: "any", style: "scenic", list: [], sel: 0, seed: 1, layer: L.layerGroup().addTo(map), pins: {} };
 
+function setPlanMode(mode) {
+  planMode = mode; pickTarget = null;
+  document.querySelectorAll("[data-planmode]").forEach((x) => x.classList.toggle("on", x.dataset.planmode === mode));
+  $("genForm").classList.toggle("hidden", mode !== "auto");
+  $("drawPane").classList.toggle("hidden", mode !== "draw");
+  document.body.classList.toggle("drawing", mode === "draw");
+  if (mode === "draw") { setSheet("min"); toast("Tik op de kaart voor een punt. Tik op een punt om het te wissen, of versleep het."); }
+  else setSheet("max");
+}
 document.querySelectorAll("[data-planmode]").forEach((b) => b.onclick = () => {
-  planMode = b.dataset.planmode;
-  document.querySelectorAll("[data-planmode]").forEach((x) => x.classList.toggle("on", x === b));
-  $("genForm").classList.toggle("hidden", planMode !== "auto");
-  $("drawPane").classList.toggle("hidden", planMode !== "draw");
-  if (planMode === "draw") { toast("Tik op de kaart om je route te tekenen."); setSheet("min"); }
+  if (b.dataset.planmode === "draw" && gen.list.length) openModal("switchDlg");
+  else setPlanMode(b.dataset.planmode);
 });
+$("switchKeep").onclick = () => {
+  const coords = gen.list[gen.sel].coords;
+  closeModal("switchDlg"); clearGenerated(); setPlanMode("draw"); adoptRoute(coords);
+};
+$("switchDrop").onclick = () => { closeModal("switchDlg"); clearGenerated(); setPlanMode("draw"); };
 document.querySelectorAll("#genKind button").forEach((b) => b.onclick = () => {
   gen.kind = b.dataset.kind;
   document.querySelectorAll("#genKind button").forEach((x) => x.classList.toggle("on", x === b));
