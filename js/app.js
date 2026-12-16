@@ -485,9 +485,21 @@ const planHistory = [];
 function editPlan(fn) {
   planQueue = planQueue.then(async () => {
     const before = { pts: plan.pts.slice(), segs: plan.segs.slice() };
-    await fn(); planHistory.push(before); map.closePopup(); renderPlan();
+    await fn(); if (plan.mode === "paths") trimJunctions(); planHistory.push(before); map.closePopup(); renderPlan();
   }).catch(() => toast("Aanpassen mislukte."));
   return planQueue;
+}
+// Ligt een punt in een zijstraat, dan heen-en-terug wegknippen en het punt naar het kruispunt schuiven.
+function trimJunctions() {
+  for (let i = 1; i < plan.pts.length - 1; i++) {
+    const a = plan.segs[i - 1], b = plan.segs[i];
+    let k = 0;
+    while (k < Math.min(a.length, b.length) - 1 && G.haversine(a[a.length - 1 - k], b[k]) < 6) k++;
+    if (k < 2 || G.length(b.slice(0, k)) > 500) continue;
+    plan.segs[i - 1] = a.slice(0, a.length - k + 1);
+    plan.segs[i] = b.slice(k - 1);
+    plan.pts[i] = plan.segs[i][0].slice(0, 2);
+  }
 }
 const addPlanPoint = (p) => editPlan(async () => {
   if (plan.pts.length) plan.segs.push(await segment(plan.pts[plan.pts.length - 1], p));
@@ -886,7 +898,7 @@ const tracker = {
     this.cum = this.route ? G.cumulative(this.route.coords) : null;
     this.total = this.cum ? this.cum[this.cum.length - 1] : 0;
     this.track = []; this.times = []; this.moving = 0; this.hint = null; this.maxAlong = 0;
-    this.offCount = 0; this.offAlerted = false;
+    this.offCount = 0; this.offAlerted = false; this.backLine = null; this.backFrom = null;
     this.startTime = Date.now(); this.lastFixTime = 0;
     trackLayer.clearLayers();
     this.trackLine = L.polyline([], { className: "track-line", interactive: false }).addTo(trackLayer);
@@ -948,6 +960,11 @@ const tracker = {
     }
     if (this.startLine) { trackLayer.removeLayer(this.startLine); this.startLine = null; }
     this.hint = n.index;
+    // Terug op de route na een afwijking? Ga verder vanaf hier, niet vanaf het oude punt.
+    if (this.offAlerted && n.dist <= CFG.offRouteMeters) {
+      const i = this.cum.findIndex((d, k) => d >= this.maxAlong - 30 && G.haversine(pos, r.coords[k]) <= CFG.offRouteMeters);
+      if (i >= 0) { this.maxAlong = this.cum[i]; this.hint = i; n.along = this.cum[i]; }
+    }
     // Vooruitgang enkel aanvaarden als ze geloofwaardig is (voorkomt sprongen bij lussen of heen-en-terug).
     if (n.along > this.maxAlong && n.dist < CFG.offRouteMeters && (this.maxAlong < 50 || n.along - this.maxAlong < 400)) this.maxAlong = n.along;
     else if (n.along - this.maxAlong >= 400) this.hint = G.nearestOnLine(r.coords, this.cum, pos, Math.max(0, this.hintFor(this.maxAlong))).index;
@@ -956,11 +973,13 @@ const tracker = {
       this.offCount++;
       if (this.offCount >= 3) {
         this.alert(`Je bent ${Math.round(n.dist)} m van de route afgeweken`, "warn");
-        if (!this.offAlerted) { this.offAlerted = true; signal("Let op, je bent van de route afgeweken."); }
+        if (!this.offAlerted) { this.offAlerted = true; signal("Let op, je loopt verkeerd. Volg de paarse lijn."); }
+        this.showWayBack(pos);
       }
     } else {
       if (this.offAlerted) signal("Je bent terug op de route.", true);
       this.offCount = 0; this.offAlerted = false; this.alert(null);
+      this.hideWayBack();
     }
     const left = Math.max(0, this.total - this.maxAlong);
     $("navLeft").textContent = G.km(left);
@@ -975,6 +994,29 @@ const tracker = {
     }
   },
 
+  // Paarse lijn naar het dichtstbijzijnde punt van het stuk dat je nog moet wandelen.
+  async showWayBack(pos) {
+    const now = Date.now();
+    if (this.backFrom && (now - this.backFrom.t < 15000 || G.haversine(pos, this.backFrom.pos) < 30)) return;
+    const from = (this.backFrom = { t: now, pos });
+    let best = null, cost = Infinity;
+    this.route.coords.forEach((c, i) => {
+      if (this.cum[i] < this.maxAlong - 30) return;
+      // Kleine straf voor ver vooruit, zodat een lus niet meteen naar het einde springt.
+      const v = G.haversine(pos, c) + 0.15 * (this.cum[i] - this.maxAlong);
+      if (v < cost) { cost = v; best = c; }
+    });
+    if (!best) return;
+    let path;
+    try { path = await S.routeBetween([pos, best]); } catch { path = [pos, best]; }
+    if (!this.active || !this.offAlerted || this.backFrom !== from) return;
+    if (this.backLine) this.backLine.setLatLngs(path);
+    else this.backLine = L.polyline(path, { color: "#9c27b0", weight: 6, dashArray: "10 8", interactive: false }).addTo(trackLayer);
+  },
+  hideWayBack() {
+    if (this.backLine) trackLayer.removeLayer(this.backLine);
+    this.backLine = null; this.backFrom = null;
+  },
   hintFor(along) {
     let i = 0;
     while (i < this.cum.length - 2 && this.cum[i + 1] < along) i++;

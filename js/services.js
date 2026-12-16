@@ -1,4 +1,5 @@
 // Gratis externe diensten: OpenStreetMap (Overpass), BRouter, Open-Meteo, Nominatim.
+import { removeSpurs } from "./geo.js";
 import { chainSegments, sample, length, climb, isLoop } from "./geo.js";
 import { parseGPX } from "./gpx.js";
 
@@ -161,7 +162,7 @@ export async function routeDetailed(points, { alt = 0, profile = CFG.brouterProf
     if (!r.ok) throw new Error((await r.text()).slice(0, 140) || "Routeplanner gaf een fout.");
     const gj = await r.json();
     const f = gj.features[0];
-    const coords = f.geometry.coordinates.map((c) => (c.length > 2 ? [c[1], c[0], c[2]] : [c[1], c[0]]));
+    const coords = removeSpurs(f.geometry.coordinates.map((c) => (c.length > 2 ? [c[1], c[0], c[2]] : [c[1], c[0]])));
     const segments = [];
     const msg = f.properties && f.properties.messages;
     if (Array.isArray(msg) && msg.length > 1) {
