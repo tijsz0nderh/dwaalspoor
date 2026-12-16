@@ -127,7 +127,26 @@ async function loadOsmGeometryOverpass(osmId) {
 }
 
 /** Wandelknooppunten (rwn_ref / lwn_ref) in een gebied. */
+// Officieel wandelnetwerk van Toerisme Vlaanderen (open data).
+async function tvl(type, b) {
+  const bbox = `${b.getWest()},${b.getSouth()},${b.getEast()},${b.getNorth()},EPSG:4326`;
+  const url = `https://geodata.toerismevlaanderen.be/geoserver/wfs?service=WFS&version=1.1.0&request=GetFeature&typeNames=tvl:${type}&outputFormat=application/json&srsName=EPSG:4326&maxFeatures=1500&bbox=${bbox}`;
+  const r = await fetch(url, { signal: AbortSignal.timeout(15000) });
+  if (!r.ok) throw new Error("Toerisme Vlaanderen niet bereikbaar");
+  return (await r.json()).features || [];
+}
+export const findSegments = (b) => tvl("traject_wandel", b);
+
 export async function findNodes(b) {
+  try {
+    const found = (await tvl("knoop_wandel", b)).map((f) => {
+      const p = f.properties || {};
+      const key = Object.keys(p).find((k) => /^(knoop|knooppunt)_?(nr|nummer)$/i.test(k));
+      const [lon, lat] = f.geometry.coordinates.flat(Infinity);
+      return { id: f.id, lat, lon, ref: key ? p[key] : null };
+    }).filter((n) => n.ref != null && Math.abs(n.lat) <= 90);
+    if (found.length) return found;
+  } catch { /* dan via OpenStreetMap */ }
   const bbox = `${b.getSouth()},${b.getWest()},${b.getNorth()},${b.getEast()}`;
   const q = `[out:json][timeout:20];(node["rwn_ref"](${bbox});node["lwn_ref"](${bbox}););out body 600;`;
   const data = await overpass(q);
@@ -170,7 +189,9 @@ export async function routeDetailed(points, { alt = 0, profile = CFG.brouterProf
       const iDist = head.indexOf("Distance"), iTags = head.indexOf("WayTags");
       for (const row of msg.slice(1)) segments.push({ dist: +row[iDist] || 0, tags: parseTags(row[iTags]) });
     }
-    return { coords, segments };
+    // Nooit snelwegen of wegen waar wandelen niet mag.
+    const forbidden = segments.some(({ tags: t }) => /^motorway/.test(t.highway || "") || t.motorroad === "yes" || t.foot === "no" || (/^(no|private)$/.test(t.access || "") && !/^(yes|designated|permissive)$/.test(t.foot || "")));
+    return { coords, segments, forbidden };
   } finally {
     clearTimeout(t);
   }
@@ -182,8 +203,18 @@ function parseTags(str) {
   return o;
 }
 
+export async function findSights(b) {
+  const box = `${b.getSouth()},${b.getWest()},${b.getNorth()},${b.getEast()}`;
+  const q = `[out:json][timeout:20];(nwr["tourism"~"^(viewpoint|attraction|artwork|museum|picnic_site)$"](${box});nwr["historic"]["name"](${box}););out center 300;`;
+  const data = await overpass(q);
+  const kind = { viewpoint: "Uitzichtpunt", artwork: "Kunstwerk", picnic_site: "Picknickplek", museum: "Museum" };
+  return (data.elements || []).map((e) => ({ lat: e.lat ?? e.center?.lat, lon: e.lon ?? e.center?.lon, name: e.tags.name || kind[e.tags.tourism] || "Bezienswaardigheid" })).filter((s) => s.lat != null);
+}
+
 export async function routeBetween(points) {
-  return (await routeDetailed(points)).coords;
+  const r = await routeDetailed(points);
+  if (r.forbidden) throw new Error("Geen toegelaten wandelweg.");
+  return r.coords;
 }
 
 /** Wandelroutes (OSM-relaties) die over de aangetikte plek lopen. */

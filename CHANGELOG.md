@@ -1,5 +1,19 @@
 # Wijzigingen
 
+## 1.4.0
+- Een lus blijft een lus bij aanpassen.
+- Knoppen om een punt te wissen of te wisselen; nieuwe punten op de logische plaats.
+- Bezienswaardigheden langs de route.
+- Verboden wegen geweerd, drukke wegen vermeden bij "mooiste".
+
+## 1.3.0
+- Officieel Vlaams wandelnetwerk (Toerisme Vlaanderen) bij de knooppunten.
+- Kort startscherm.
+- Infoknop met versie en bronnen; teksten onderaan weg.
+
+## 1.2.0
+- De app heet nu Dwaalspoor.
+
 ## 1.1.0
 - Doodlopende uitstapjes (heen en terug in een straat) worden uit routes gehaald.
 - Paarse lijn terug naar de route als je verkeerd loopt.

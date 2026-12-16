@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-  <title>Wandelvrij</title>
+  <title>Dwaalspoor</title>
   <meta name="description" content="Gratis, open-source wandelapp: routes zoeken, plannen, volgen en opnemen. Kaarten en routes van OpenStreetMap.">
   <meta name="theme-color" content="#1d3b2a">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Wandelvrij">
+  <meta name="apple-mobile-web-app-title" content="Dwaalspoor">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -17,10 +17,16 @@
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
+  <div id="splash" aria-hidden="true">
+    <img src="icons/icon-192.png" alt="" width="128" height="128">
+    <b>Dwaalspoor</b>
+    <small>versie 1.4.0</small>
+  </div>
   <div id="map" aria-label="Kaart"></div>
 
   <!-- Kaartknoppen -->
   <div class="map-tools">
+    <button class="round" aria-label="Info" onclick="document.getElementById('infoDlg').classList.remove('hidden')" style="font:700 22px Georgia,serif;font-style:italic;color:inherit">i</button>
     <button id="btnLocate" class="round" title="Mijn locatie" aria-label="Mijn locatie">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8" fill="none"/></svg>
     </button>
@@ -64,6 +70,15 @@
     <button class="ghost" data-close>Annuleren</button>
   </div></div>
 
+  <div id="infoDlg" class="modal hidden"><div class="modal-card" style="padding:20px">
+    <h2>Dwaalspoor</h2>
+    <p class="muted">Versie 1.4.0</p>
+    <p>Routes en kaarten komen van OpenStreetMap en van de Dwaalspoor-gemeenschap.</p>
+    <p>Wandelnetwerk en knooppunten in Vlaanderen: bron Toerisme Vlaanderen.</p>
+    <p>Meer GPX-bestanden vind je op <a href="https://www.wandelknooppunt.be" target="_blank" rel="noopener">wandelknooppunt.be</a> of <a href="https://www.routen.be" target="_blank" rel="noopener">routen.be</a>. Open ze via Ontdek.</p>
+    <button class="primary" data-close>Sluiten</button>
+  </div></div>
+
   <!-- Onderblad -->
   <section id="sheet" class="sheet" data-size="mid">
     <div class="grip" id="grip" aria-hidden="true"><i></i></div>
@@ -89,9 +104,7 @@
         <button data-f="community" class="chip">Gemeenschap</button>
       </div>
       <button id="btnSearchArea" class="wide primary">Zoek routes in dit kaartgebied</button>
-      <p class="hint">GPX zoeken op <a href="https://www.wandelknooppunt.be" target="_blank" rel="noopener">wandelknooppunt.be</a> of <a href="https://www.routen.be" target="_blank" rel="noopener">routen.be</a>. Download het bestand en open het hierboven.</p>
-      <p class="hint">Versie 1.1.0</p>
-      <p class="hint" id="discoverHint">Routes komen van OpenStreetMap en van de Wandelvrij-gemeenschap.</p>
+      <p class="hint" id="discoverHint"></p>
       <ul class="list" id="routeList"></ul>
     </div>
 
@@ -150,7 +163,8 @@
       <div class="chips">
         <button id="planRouteMode" class="chip on" data-mode="paths">Volg paden</button>
         <button id="planLineMode" class="chip" data-mode="line">Rechte lijn</button>
-        <button id="planLoop" class="chip">Terug naar start</button>
+        <button id="planLoop" class="chip">Lus</button>
+        <button id="planSights" class="chip">★ Bezienswaardigheden</button>
       </div>
       <div class="plan-stats">
         <div><b id="planDist">0,0</b><span>km</span></div>

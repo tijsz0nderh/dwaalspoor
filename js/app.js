@@ -1,9 +1,9 @@
-// Wandelvrij – hoofdlogica.
+// Dwaalspoor – hoofdlogica.
 import * as G from "./geo.js";
 import { parseGPX, toGPX, slug } from "./gpx.js";
 import { store, uid } from "./store.js";
 import * as S from "./services.js";
-import { generate, score as scoreRoute } from "./generator.js";
+import { generate, analyse, score as scoreRoute } from "./generator.js";
 
 const CFG = window.WANDELVRIJ_CONFIG;
 const $ = (id) => document.getElementById(id);
@@ -89,7 +89,7 @@ function startWatch() {
   me.watch = navigator.geolocation.watchPosition(
     (p) => { updateMe(p); tracker.onFix(p); },
     (err) => {
-      if (err.code === 1) toast("Geef Wandelvrij toegang tot je locatie (Instellingen › Privacy › Locatievoorzieningen).", 6000);
+      if (err.code === 1) toast("Geef Dwaalspoor toegang tot je locatie (Instellingen › Privacy › Locatievoorzieningen).", 6000);
       else toast("GPS-signaal zoeken…");
     },
     { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 }
@@ -444,7 +444,7 @@ $("saveForm").addEventListener("submit", async (e) => {
 });
 
 // ------------------------------------------------------------------ plannen
-const plan = { pts: [], segs: [], mode: "paths", markers: [] };
+const plan = { pts: [], segs: [], mode: "paths", loop: false };
 
 // Eén plek die beslist wat een tik op de kaart doet.
 let planMode = "auto";
@@ -479,63 +479,96 @@ async function routesAtTap(e) {
   finally { tapBusy = false; }
 }
 
-// Alle wijzigingen lopen na elkaar, zodat snel tikken niets door elkaar gooit.
-let planQueue = Promise.resolve();
-const planHistory = [];
+// Punten staan in volgorde in plan.pts; bij een lus loopt het laatste stuk terug naar het eerste.
+let planQueue = Promise.resolve(), swapFrom = null;
+const planHistory = [], segCache = new Map();
+const segKey = (a, b) => [plan.mode, gen.surface, gen.style, a[0], a[1], b[0], b[1]].join();
+
+async function segment(a, b) {
+  if (plan.mode === "line") return [a, b];
+  const key = segKey(a, b);
+  if (segCache.has(key)) return segCache.get(key);
+  // Een paar alternatieven vergelijken volgens dezelfde instellingen als bij Automatisch.
+  const found = (await Promise.all([0, 1, 2].map((alt) => S.routeDetailed([a, b], { alt }).catch(() => null)))).filter((r) => r && !r.forbidden);
+  if (!found.length) { toast("Geen toegelaten wandelweg gevonden: stippel een ander punt aan."); throw new Error("geen route"); }
+  const shortest = Math.min(...found.map((r) => G.length(r.coords)));
+  const cost = (r) => {
+    const st = analyse(r), extra = G.length(r.coords) / shortest - 1;
+    if (gen.style !== "scenic") return extra;
+    const surf = gen.surface === "unpaved" ? st.paved || 0 : gen.surface === "paved" ? st.unpaved || 0 : gen.surface === "mixed" ? Math.abs((st.paved || 0) - 0.5) : 0;
+    return extra + surf + 4 * (st.busy || 0);
+  };
+  const best = found.sort((x, y) => cost(x) - cost(y))[0].coords;
+  segCache.set(key, best);
+  return best;
+}
+
+async function rebuild() {
+  const n = plan.pts.length, count = n < 2 ? 0 : plan.loop && n > 2 ? n : n - 1;
+  plan.segs = await Promise.all(Array.from({ length: count }, (_, i) => segment(plan.pts[i], plan.pts[(i + 1) % n])));
+}
+const snapshot = () => ({ pts: plan.pts.slice(), segs: plan.segs.slice(), loop: plan.loop });
 function editPlan(fn) {
   planQueue = planQueue.then(async () => {
-    const before = { pts: plan.pts.slice(), segs: plan.segs.slice() };
-    await fn(); if (plan.mode === "paths") trimJunctions(); planHistory.push(before); map.closePopup(); renderPlan();
-  }).catch(() => toast("Aanpassen mislukte."));
+    const before = snapshot();
+    try {
+      fn(); await rebuild();
+      if (plan.mode === "paths") trimJunctions();
+      planHistory.push(before);
+    } catch { Object.assign(plan, before); toast("Aanpassen mislukte."); }
+    map.closePopup(); renderPlan();
+  });
   return planQueue;
 }
+
+// Nieuw punt op de plaats waar het de minste omweg geeft.
+function insertIndex(p) {
+  const P = plan.pts, n = P.length, d = G.haversine;
+  if (n < 2) return n;
+  let best = n, cost = plan.loop ? Infinity : d(P[n - 1], p);
+  for (let i = 0; i < (plan.loop ? n : n - 1); i++) {
+    const c = d(P[i], p) + d(p, P[(i + 1) % n]) - d(P[i], P[(i + 1) % n]);
+    if (c < cost) { cost = c; best = i + 1; }
+  }
+  return best;
+}
+const addPlanPoint = (p) => editPlan(() => plan.pts.splice(insertIndex(p), 0, p));
+const insertPoint = (k, p) => editPlan(() => plan.pts.splice(k + 1, 0, p));
+const removePoint = (i) => editPlan(() => plan.pts.splice(i, 1));
+const movePoint = (i, p) => editPlan(() => { plan.pts[i] = p; });
+const swapPoints = (i, j) => editPlan(() => { [plan.pts[i], plan.pts[j]] = [plan.pts[j], plan.pts[i]]; });
+
 // Ligt een punt in een zijstraat, dan heen-en-terug wegknippen en het punt naar het kruispunt schuiven.
 function trimJunctions() {
   for (let i = 1; i < plan.pts.length - 1; i++) {
     const a = plan.segs[i - 1], b = plan.segs[i];
+    if (plan.pts[i].keep) continue; // bezienswaardigheid: daar wil je echt naartoe
     let k = 0;
     while (k < Math.min(a.length, b.length) - 1 && G.haversine(a[a.length - 1 - k], b[k]) < 6) k++;
     if (k < 2 || G.length(b.slice(0, k)) > 500) continue;
     plan.segs[i - 1] = a.slice(0, a.length - k + 1);
     plan.segs[i] = b.slice(k - 1);
     plan.pts[i] = plan.segs[i][0].slice(0, 2);
+    segCache.set(segKey(plan.pts[i - 1], plan.pts[i]), plan.segs[i - 1]);
+    segCache.set(segKey(plan.pts[i], plan.pts[i + 1]), plan.segs[i]);
   }
 }
-const addPlanPoint = (p) => editPlan(async () => {
-  if (plan.pts.length) plan.segs.push(await segment(plan.pts[plan.pts.length - 1], p));
-  plan.pts.push(p);
-});
-const insertPoint = (k, p) => editPlan(async () => {
-  const two = [await segment(plan.pts[k], p), await segment(p, plan.pts[k + 1])];
-  plan.pts.splice(k + 1, 0, p); plan.segs.splice(k, 1, ...two);
-});
-const removePoint = (i) => editPlan(async () => {
-  const last = plan.pts.length - 1;
-  if (i > 0 && i < last) plan.segs.splice(i - 1, 2, await segment(plan.pts[i - 1], plan.pts[i + 1]));
-  else if (i === 0) plan.segs.shift();
-  else plan.segs.pop();
-  plan.pts.splice(i, 1);
-});
-const movePoint = (i, p) => editPlan(async () => {
-  const prev = i > 0 ? await segment(plan.pts[i - 1], p) : null;
-  const next = i < plan.pts.length - 1 ? await segment(p, plan.pts[i + 1]) : null;
-  if (prev) plan.segs[i - 1] = prev;
-  if (next) plan.segs[i] = next;
-  plan.pts[i] = p;
-});
 
 // Een automatische route omzetten naar bewerkbare punten, zonder de lijn te veranderen.
 function adoptRoute(coords) {
   const cum = G.cumulative(coords), total = cum[cum.length - 1];
-  const n = Math.max(2, Math.min(10, Math.round(total / 1000)));
+  const n = Math.max(3, Math.min(10, Math.round(total / 1000)));
   const idx = [0];
   for (let k = 1; k < n; k++) {
     const i = cum.findIndex((d) => d >= (total * k) / n);
     if (i > idx[idx.length - 1] && i < coords.length - 1) idx.push(i);
   }
   idx.push(coords.length - 1);
-  plan.pts = idx.map((i) => coords[i].slice(0, 2));
+  plan.loop = G.haversine(coords[0], coords[coords.length - 1]) < 60;
+  plan.mode = "paths";
+  plan.pts = (plan.loop ? idx.slice(0, -1) : idx).map((i) => coords[i].slice(0, 2));
   plan.segs = idx.slice(1).map((end, k) => coords.slice(idx[k], end + 1));
+  plan.segs.forEach((s, i) => segCache.set(segKey(plan.pts[i], plan.pts[(i + 1) % plan.pts.length]), s));
   planHistory.length = 0;
   renderPlan();
 }
@@ -546,10 +579,26 @@ function clearGenerated() {
   $("genList").innerHTML = ""; $("genStatus").textContent = "";
 }
 
-async function segment(a, b) {
-  if (plan.mode === "line") return [a, b];
-  try { return await S.routeBetween([a, b]); }
-  catch { toast("Routeplanner niet bereikbaar: rechte lijn gebruikt."); return [a, b]; }
+// Bezienswaardigheden binnen 300 m van de route.
+const poiLayer = L.layerGroup().addTo(map);
+async function showSights() {
+  const coords = planCoords();
+  if (coords.length < 2) { toast("Teken eerst een route."); return; }
+  toast("Bezienswaardigheden zoeken…");
+  try {
+    const near = G.sample(coords, 150).map((i) => coords[i]);
+    const found = (await S.findSights(L.latLngBounds(coords).pad(0.1))).filter((s) => near.some((c) => G.haversine(c, [s.lat, s.lon]) < 300));
+    poiLayer.clearLayers();
+    for (const s of found) {
+      const box = document.createElement("div"), btn = document.createElement("button");
+      box.innerHTML = `<p><b>${esc(s.name)}</b></p>`;
+      btn.className = "primary"; btn.textContent = "Voeg toe aan route";
+      btn.onclick = () => { const p = [s.lat, s.lon]; p.keep = true; addPlanPoint(p); };
+      box.append(btn);
+      L.marker([s.lat, s.lon], { icon: L.divIcon({ className: "poi", html: "★", iconSize: [34, 34] }) }).bindPopup(box).addTo(poiLayer);
+    }
+    toast(found.length ? `${found.length} gevonden. Tik op een ster.` : "Niets gevonden langs deze route.");
+  } catch { toast("Zoeken mislukte. Probeer later opnieuw."); }
 }
 
 function planCoords() {
@@ -574,14 +623,20 @@ function renderPlan() {
     const m = L.marker(p, { draggable: true, icon: L.divIcon({ className: "wp", html: `<span>${i + 1}</span>`, iconSize: [40, 40] }) }).addTo(planLayer);
     m.on("dragend", () => { const q = m.getLatLng(); movePoint(i, [q.lat, q.lng]); });
     m.on("click", () => {
-      const btn = document.createElement("button");
-      btn.className = "danger"; btn.textContent = `Wis punt ${i + 1}`;
-      btn.onclick = () => removePoint(i);
-      L.popup({ offset: [0, -12], closeButton: false }).setLatLng(m.getLatLng()).setContent(btn).openOn(map);
+      if (swapFrom != null) { const from = swapFrom; swapFrom = null; if (from !== i) swapPoints(from, i); return; }
+      const box = document.createElement("div"); box.className = "pt-actions";
+      const add = (cls, label, text, fn) => {
+        const b = document.createElement("button");
+        b.className = cls; b.textContent = text; b.setAttribute("aria-label", label); b.onclick = fn; box.append(b);
+      };
+      add("del", `Wis punt ${i + 1}`, "✕", () => removePoint(i));
+      add("swap", `Wissel punt ${i + 1}`, "🗘", () => { swapFrom = i; map.closePopup(); toast(`Tik op het punt waarmee je punt ${i + 1} wilt wisselen.`); });
+      L.popup({ offset: [0, -12], closeButton: false, className: "pt-pop" }).setLatLng(m.getLatLng()).setContent(box).openOn(map);
     });
   });
   const d = G.length(coords);
   const up = G.climb(coords).up;
+  $("planLoop").classList.toggle("on", plan.loop);
   $("planDist").textContent = G.km(d);
   $("planUp").textContent = coords.some((c) => c[2] != null) ? up : "–";
   $("planTime").textContent = G.duration(G.estimate(d, up, CFG));
@@ -600,10 +655,11 @@ $("planUndo").onclick = () => {
     Object.assign(plan, prev); map.closePopup(); renderPlan();
   });
 };
-$("planClear").onclick = () => editPlan(async () => { plan.pts = []; plan.segs = []; });
-$("planLoop").onclick = async () => {
-  if (plan.pts.length < 2) { toast("Zet eerst minstens twee punten."); return; }
-  await addPlanPoint(plan.pts[0].slice());
+$("planClear").onclick = () => { poiLayer.clearLayers(); swapFrom = null; editPlan(() => { plan.pts = []; plan.loop = false; }); };
+$("planSights").onclick = showSights;
+$("planLoop").onclick = () => {
+  if (plan.pts.length < 3) { toast("Zet eerst minstens drie punten."); return; }
+  editPlan(() => { plan.loop = !plan.loop; });
 };
 $("planSave").onclick = () => {
   const coords = planCoords();
@@ -812,6 +868,11 @@ async function loadNodes() {
     const nodes = await S.findNodes(map.getBounds().pad(0.2));
     nodesKey = key;
     nodeLayer.clearLayers();
+    // Lijnen van het officiële netwerk (enkel Vlaanderen); zonder antwoord tonen we alleen de punten.
+    S.findSegments(map.getBounds().pad(0.2)).then((features) => {
+      if (nodesKey !== key) return;
+      L.geoJSON({ type: "FeatureCollection", features }, { interactive: false, style: { color: "#2f7d4f", weight: 3, opacity: 0.8 } }).addTo(nodeLayer);
+    }).catch(() => {});
     for (const n of nodes) {
       L.marker([n.lat, n.lon], { icon: L.divIcon({ className: "node", html: `<span>${esc(n.ref)}</span>`, iconSize: [28, 28] }) })
         .on("click", () => {
@@ -1058,7 +1119,7 @@ const tracker = {
       const hike = {
         id: uid(), source: "hike", saved: true,
         name: this.route ? this.route.name : `Wandeling ${new Date().toLocaleDateString("nl-BE", { day: "numeric", month: "long" })}`,
-        desc: this.route ? "Gevolgd met Wandelvrij" : "Opgenomen met Wandelvrij",
+        desc: this.route ? "Gevolgd met Dwaalspoor" : "Opgenomen met Dwaalspoor",
         coords: this.track, times: this.times, distance: s.distance, up: this.track.some((c) => c[2] != null) ? s.up : undefined, down: s.down,
         loop: s.loop, moving: this.moving, created: this.startTime
       };

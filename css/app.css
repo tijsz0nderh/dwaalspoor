@@ -210,3 +210,19 @@ body.drawing .sheet[data-size="min"] { height: calc(250px + var(--safe-bottom));
   .sheet, .sheet[data-size] { right: auto; margin: 0; width: min(360px, 50vw); height: 100dvh; }
   body.drawing .sheet[data-size="min"] { height: 100dvh; }
 }
+
+/* ---------- startscherm ---------- */
+#splash { position: fixed; inset: 0; z-index: 3000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  background: #1d3b2a; color: #fff; animation: splash-out .4s ease 1.6s forwards; }
+#splash img { border-radius: 28px; }
+#splash b { font-size: 32px; }
+#splash small { font-size: 13px; opacity: .7; }
+@keyframes splash-out { to { opacity: 0; visibility: hidden; } }
+
+/* ---------- puntknoppen en bezienswaardigheden ---------- */
+.pt-pop .leaflet-popup-content-wrapper, .pt-pop .leaflet-popup-tip { background: transparent; box-shadow: none; }
+.pt-actions { display: flex; gap: 14px; }
+.pt-actions button { width: 48px; height: 48px; border-radius: 50%; border: 2px solid #fff; font-size: 22px; font-weight: 700; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
+.pt-actions .del { background: #c62828; color: #fff; }
+.pt-actions .swap { background: #ffd21f; color: #222; }
+.poi { display: grid; place-items: center; border-radius: 50%; background: #6a3fb5; color: #fff; border: 2px solid #fff; font-size: 16px; }

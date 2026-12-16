@@ -152,12 +152,14 @@ export async function generate(opts, progress = () => {}) {
   const o = { ...opts, targetMeters: opts.km ? opts.km * 1000 : null };
   // Dubbele varianten (bijna dezelfde paden) weglaten.
   const kept = [];
-  for (const r of out) {
+  for (const r of out.filter((x) => !x.forbidden)) {
     const cells = cellSet(r.coords);
     if (kept.some((k) => similarity(k.cells, cells) > 0.8)) continue;
     const stats = analyse(r);
     kept.push({ coords: r.coords, stats, score: score(stats, o), cells });
   }
+  // Bij "mooiste" vallen varianten met veel drukke weg af, als er betere zijn.
+  if (opts.style === "scenic" && kept.some((v) => (v.stats.busy || 0) < 0.1)) kept.splice(0, kept.length, ...kept.filter((v) => (v.stats.busy || 0) < 0.1));
   kept.forEach((k) => delete k.cells);
   return kept.sort((a, b) => b.score - a.score);
 }

@@ -41,7 +41,7 @@ export function toGPX(route, times = null) {
     .join("\n");
   const keywords = [route.marked ? `bewegwijzering:${route.marked}` : "", "wandelvrij"].filter(Boolean).join(",");
   return `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="Wandelvrij" xmlns="http://www.topografix.com/GPX/1/1">
+<gpx version="1.1" creator="Dwaalspoor" xmlns="http://www.topografix.com/GPX/1/1">
   <metadata>
     <name>${esc(route.name)}</name>
     <desc>${esc(route.desc)}</desc>

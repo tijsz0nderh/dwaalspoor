@@ -1,4 +1,4 @@
-# Wandelvrij 🥾
+# Dwaalspoor 🥾
 
 **Een gratis, open-source wandelapp.** Je kunt er routes in zoeken, zelf routes plannen, ze volgen met GPS en je wandelingen opnemen. Er is ook een Apple Watch-app met een complicatie voor op je wijzerplaat.
 Geen account, geen advertenties, geen abonnement. Al je gegevens blijven op je eigen toestel.
@@ -9,7 +9,7 @@ Kaarten en routes komen van [OpenStreetMap](https://www.openstreetmap.org), de "
 
 ## Wat kan de app?
 
-| Functie | Wandelvrij | Vergelijkbaar met |
+| Functie | Dwaalspoor | Vergelijkbaar met |
 |---|---|---|
 | Routes in de buurt zoeken (OSM-wandelroutes + gemeenschapsroutes) | ✅ gratis | AllTrails, Wikiloc |
 | Zoeken op routenaam (bv. "GR 5", "Muziekbos") in de databank van Waymarked Trails / OpenStreetMap | ✅ | AllTrails |
@@ -39,7 +39,7 @@ De iPhone-app is een **webapp (PWA)**. Je zet ze op je beginscherm en ze werkt d
 1. Zet de app online (zie hieronder, ±5 minuten, gratis).
 2. Open de link in **Safari** op je iPhone.
 3. Tik op **Deel** (vierkant met pijltje) › **Zet op beginscherm**.
-4. Open Wandelvrij vanaf je beginscherm en sta **locatie** toe.
+4. Open Dwaalspoor vanaf je beginscherm en sta **locatie** toe.
 
 > **Belangrijk:** houd tijdens het wandelen het scherm aan (de app probeert dat zelf te doen). iOS pauzeert de GPS van webapps als het scherm vergrendeld is. Wil je met het scherm uit wandelen? Gebruik dan de Apple Watch-app. Die blijft wel volgen.
 
@@ -74,7 +74,7 @@ De app legt tussenpunten rond je start, laat [BRouter](https://brouter.de) er ee
 ## GPX-bestanden van andere sites gebruiken (wandelknooppunt.be, routen.be, ANWB…)
 
 1. Maak of kies je route op de website en tik op **GPX downloaden** in Safari. Het bestand komt in *Bestanden › Downloads*.
-2. Open Wandelvrij › **Ontdek** › **GPX-bestand openen** › kies het bestand.
+2. Open Dwaalspoor › **Ontdek** › **GPX-bestand openen** › kies het bestand.
 3. De route opent meteen. Tik op **Start route**. Ze blijft ook bewaard in *Mijn routes*.
 
 Deel zulke bestanden niet in de gemeenschapsmap, tenzij de maker daar toestemming voor geeft.
@@ -88,7 +88,7 @@ Elke gemeenschapsroute is gewoon een GPX-bestand in de map [`routes/`](routes/).
 
 Na goedkeuring maakt een GitHub Action automatisch `routes/index.json` opnieuw aan. Daarna verschijnt de route bij iedereen onder **Ontdek › Gemeenschap** en ook op de Apple Watch. Meer info in [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Je kunt ook rechtstreeks in **OpenStreetMap** wandelroutes toevoegen of verbeteren. Dan komen ze vanzelf in Wandelvrij én in alle andere OSM-apps.
+Je kunt ook rechtstreeks in **OpenStreetMap** wandelroutes toevoegen of verbeteren. Dan komen ze vanzelf in Dwaalspoor én in alle andere OSM-apps.
 
 ## Apple Watch-app
 
