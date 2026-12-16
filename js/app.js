@@ -614,6 +614,7 @@ function setPlanMode(mode) {
   $("genForm").classList.toggle("hidden", mode !== "auto");
   $("drawPane").classList.toggle("hidden", mode !== "draw");
   document.body.classList.toggle("drawing", mode === "draw");
+  if (mode === "draw") clearGenerated();
   if (mode === "draw") { setSheet("min"); toast("Tik op de kaart voor een punt. Tik op een punt om het te wissen, of versleep het."); }
   else setSheet("max");
 }
@@ -708,6 +709,7 @@ async function runGenerator() {
     status.textContent = "Routes langs paden zoeken… (dit duurt even)";
     const list = await generate({ start, end, loop, km, surface: gen.surface, style: gen.style, variants: 4, seed: gen.seed },
       (n) => { status.textContent = `Routes langs paden zoeken… (${n} berekend)`; });
+    if (planMode !== "auto") { status.textContent = ""; return; } // intussen gaan tekenen
     if (!list.length) throw new Error("Geen route gevonden. Probeer een andere start of afstand.");
     gen.list = list;
     gen.opts = { start, end, loop, km };
