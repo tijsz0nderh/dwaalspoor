@@ -257,3 +257,18 @@ body:not(.drawing) .sheet[data-size="min"] #homeBar { display: block; margin: 0 
 @media (prefers-reduced-motion: reduce) { .sheet { animation-duration: 1ms !important; } }
 #genStyle { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .tabs button { line-height: 1.3; font-size: 13px; }
+
+/* ---------- 1.7 ---------- */
+:root { --leaf: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' fill='white' fill-opacity='.14'%3E%3Cpath transform='translate(10 10) rotate(45)' d='M0-8C6-4 6 4 0 8C-6 4-6-4 0-8Z'/%3E%3Cpath transform='translate(30 30) rotate(45)' d='M0-8C6-4 6 4 0 8C-6 4-6-4 0-8Z'/%3E%3C/svg%3E"); --bg: #fdf4dc; }
+@media (prefers-color-scheme: dark) { :root { --bg: #232825; } }
+#backMap, #splash, body:not(.drawing) .sheet[data-size="min"] #homeBar { background: var(--leaf), #4e6b66; background-size: 40px 40px; }
+body:not(.drawing) .sheet[data-size="min"] { bottom: 0; padding: 0; margin: 0; left: 0; right: 0; width: auto; max-width: none; border: 0; }
+body:not(.drawing) .sheet[data-size="min"] #homeBar { width: calc(100% - 28px); margin: 0 14px 14px; }
+.primary { background: #f0b429; border-color: #f0b429; color: #33301f; }
+.tabs button.active { border-bottom-color: #f0b429; }
+#busy i { border-top-color: #f0b429; }
+.start-pin { display: grid; place-items: center; border-radius: 50%; background: #f0b429; color: #33301f; border: 3px solid #fff; font-weight: 700; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+.start-list button { display: flex; gap: 8px; align-items: center; width: 100%; min-height: 44px; border: 0; background: none; color: inherit; text-align: left; }
+.start-list i { width: 16px; height: 16px; border-radius: 50%; flex: none; }
+.start-list span { flex: 1; }
+#btnNodes.loading { animation: spin .8s linear infinite; }

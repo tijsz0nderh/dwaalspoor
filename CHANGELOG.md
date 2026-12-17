@@ -1,5 +1,9 @@
 # Wijzigingen
 
+## 1.7.0
+- Startpunten van bewegwijzerde routes met kleur en lengte.
+- Nieuw icoon, blaadjespatroon, warm geel; zoekbalk lager.
+
 ## 1.6.0
 - Zoeken op plaatsnaam toont routes in de buurt.
 - Pijl ^ met schuifanimatie; minder tekst, meer iconen.

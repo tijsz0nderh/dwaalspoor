@@ -850,39 +850,41 @@ function openGenerated() {
 }
 
 // ------------------------------------------------------------------ knooppunten
-let nodesOn = false, nodesBusy = false;
+// Startpunten van bewegwijzerde routes
+let nodesOn = false, nodesKey = "";
+const startLine = L.layerGroup();
 $("btnNodes").onclick = () => {
   nodesOn = !nodesOn;
   $("btnNodes").classList.toggle("on", nodesOn);
-  if (nodesOn) { nodeLayer.addTo(map); loadNodes(); toast("Wandelknooppunten aan. Tik op een knooppunt in Plan om het toe te voegen."); }
-  else map.removeLayer(nodeLayer);
+  if (nodesOn) { nodeLayer.addTo(map); startLine.addTo(map); nodesKey = ""; loadNodes(); }
+  else { map.removeLayer(nodeLayer); map.removeLayer(startLine); }
 };
 map.on("moveend", () => { if (nodesOn) loadNodes(); });
-let nodesKey = "";
+
 async function loadNodes() {
-  if (map.getZoom() < 12) { nodeLayer.clearLayers(); return; }
-  const key = map.getBounds().pad(0.2).toBBoxString();
-  if (nodesBusy || key === nodesKey) return;
-  nodesBusy = true;
+  if (map.getZoom() < 12) { toast("Zoom verder in"); return; }
+  const b = map.getBounds(), key = b.toBBoxString();
+  if (key === nodesKey) return;
+  nodesKey = key;
+  $("btnNodes").classList.add("loading");
   try {
-    const nodes = await S.findNodes(map.getBounds().pad(0.2));
-    nodesKey = key;
+    const starts = await S.findStarts(b);
+    if (key !== nodesKey) return;
     nodeLayer.clearLayers();
-    // Lijnen van het officiële netwerk (enkel Vlaanderen); zonder antwoord tonen we alleen de punten.
-    S.findSegments(map.getBounds().pad(0.2)).then((features) => {
-      if (nodesKey !== key) return;
-      L.geoJSON({ type: "FeatureCollection", features }, { interactive: false, style: { color: "#2f7d4f", weight: 3, opacity: 0.8 } }).addTo(nodeLayer);
-    }).catch(() => {});
-    for (const n of nodes) {
-      L.marker([n.lat, n.lon], { icon: L.divIcon({ className: "node", html: `<span>${esc(n.ref)}</span>`, iconSize: [28, 28] }) })
-        .on("click", () => {
-          if (activeTab === "plan") addPlanPoint([n.lat, n.lon]);
-          else toast(`Knooppunt ${n.ref}. Open "Plan" om een route via knooppunten te maken.`);
-        })
-        .addTo(nodeLayer);
+    for (const st of starts) {
+      const box = document.createElement("div"); box.className = "start-list";
+      for (const r of st.routes.sort((x, y) => x.km - y.km)) {
+        const btn = document.createElement("button");
+        btn.innerHTML = `<i style="background:${esc(r.color)}"></i><span>${esc(r.name)}</span><b>${r.km.toFixed(1).replace(".", ",")} km</b>`;
+        btn.onclick = () => { startLine.clearLayers(); L.polyline(r.lines, { color: r.color, weight: 5, interactive: false }).addTo(startLine); };
+        box.append(btn);
+      }
+      L.marker(st.pos, { icon: L.divIcon({ className: "start-pin", html: String(st.routes.length), iconSize: [36, 36] }) })
+        .bindPopup(box, { autoPan: false, maxHeight: 260 }).addTo(nodeLayer);
     }
-  } catch { /* stil falen; volgende beweging probeert opnieuw */ }
-  nodesBusy = false;
+    if (!starts.length) toast("Geen startpunten hier");
+  } catch { nodesKey = ""; toast("Laden mislukt"); }
+  finally { $("btnNodes").classList.remove("loading"); }
 }
 
 // ------------------------------------------------------------------ mijn routes

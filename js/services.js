@@ -1,5 +1,5 @@
 // Gratis externe diensten: OpenStreetMap (Overpass), BRouter, Open-Meteo, Nominatim.
-import { removeSpurs } from "./geo.js";
+import { removeSpurs, haversine } from "./geo.js";
 import { chainSegments, sample, length, climb, isLoop } from "./geo.js";
 import { parseGPX } from "./gpx.js";
 
@@ -256,4 +256,23 @@ export async function loadCommunityRoute(r) {
 
 export function summarize(coords) {
   return { distance: length(coords), ...climb(coords), loop: isLoop(coords) };
+}
+
+// Startpunten (schatting): parking of vertrekpunt vlak bij een lokale bewegwijzerde route.
+export async function findStarts(b) {
+  const box = `${b.getSouth()},${b.getWest()},${b.getNorth()},${b.getEast()}`;
+  const q = `[out:json][timeout:25];relation["type"="route"]["route"~"^(hiking|foot|walking)$"]["network"="lwn"](${box});out geom 60;(node["highway"="trailhead"](${box});nwr["amenity"="parking"]["access"!~"^(private|no)$"](${box}););out center 400;`;
+  const els = (await overpass(q)).elements || [];
+  const spots = els.filter((e) => e.type !== "relation" || !e.members).map((e) => ({ pos: [e.lat ?? e.center?.lat, e.lon ?? e.center?.lon], trail: e.tags?.highway === "trailhead", routes: [] })).filter((s) => s.pos[0] != null);
+  for (const r of els.filter((e) => e.members)) {
+    const lines = r.members.filter((m) => m.geometry).map((m) => m.geometry.filter(Boolean).map((p) => [p.lat, p.lon]));
+    const near = spots.filter((s) => lines.some((l) => l.some((p) => haversine(s.pos, p) < 150)));
+    const best = near.find((s) => s.trail) || near.sort((x, y) => y.routes.length - x.routes.length)[0];
+    if (!best) continue;
+    const t = r.tags || {};
+    const tagged = parseFloat(String(t.distance || "").replace(",", "."));
+    const meters = tagged ? tagged * 1000 : lines.reduce((sum, l) => sum + l.slice(1).reduce((d, p, i) => d + haversine(l[i], p), 0), 0);
+    best.routes.push({ name: t.name || t.ref || "Wandelroute", color: t.colour || (t["osmc:symbol"] || "").split(":")[0] || "#4e6b66", km: meters / 1000, lines });
+  }
+  return spots.filter((s) => s.routes.length);
 }
