@@ -20,7 +20,7 @@
   <div id="splash" aria-hidden="true">
     <img src="icons/icon-192.png" alt="" width="128" height="128">
     <b>Dwaalspoor</b>
-    <small>versie 1.7.0</small>
+    <small>versie 1.8.0</small>
   </div>
   <div id="map" aria-label="Kaart"></div>
 
@@ -72,7 +72,7 @@
 
   <div id="infoDlg" class="modal hidden"><div class="modal-card" style="padding:20px">
     <h2>Dwaalspoor</h2>
-    <p class="muted">Versie 1.7.0</p>
+    <p class="muted">Versie 1.8.0</p>
     <p>Routes en kaarten komen van OpenStreetMap en van de Dwaalspoor-gemeenschap.</p>
     <p>Startpunten zijn een schatting. Volg ter plaatse de wegwijzers.</p>
     <p>Meer GPX-bestanden vind je op <a href="https://www.wandelknooppunt.be" target="_blank" rel="noopener">wandelknooppunt.be</a>, <a href="https://www.routen.be" target="_blank" rel="noopener">routen.be</a> en <a href="https://www.wandeleninlimburg.be/nl/routes/" target="_blank" rel="noopener">wandeleninlimburg.be</a>. Open ze via Ontdek.</p>
@@ -81,30 +81,30 @@
 
   <!-- Onderblad -->
   <section id="sheet" class="sheet" data-size="min">
-    <button id="homeBar" aria-label="Zoek of plan een route">🔍 Zoek · Plan</button>
-    <button id="backMap" aria-label="Terug naar de kaart">^</button>
+    <button id="homeBar" aria-label="Zoek of plan een route"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14zM16 16l5 5"/></svg> Zoek · Plan</button>
+    <button id="backMap" aria-label="Terug naar de kaart"></button>
     <div class="grip" id="grip" aria-hidden="true"><i></i></div>
     <nav class="tabs" role="tablist">
-      <button role="tab" data-tab="discover" class="active">🔍<br>Zoek</button>
-      <button role="tab" data-tab="plan">✏️<br>Plan</button>
-      <button role="tab" data-tab="mine">⭐<br>Routes</button>
-      <button role="tab" data-tab="record">⏺️<br>Opname</button>
+      <button role="tab" data-tab="discover" class="active"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14zM16 16l5 5"/></svg><br>Zoek</button>
+      <button role="tab" data-tab="plan"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19z"/></svg><br>Plan</button>
+      <button role="tab" data-tab="mine"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.8 5.8 6.2.8-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.600l6.2-.8z"/></svg><br>Routes</button>
+      <button role="tab" data-tab="record"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg><br>Opname</button>
     </nav>
 
     <div class="panel" id="tab-discover">
       <div class="row">
         <input id="searchPlace" type="search" placeholder="Plaats" autocomplete="off" enterkeyhint="search">
-        <button id="btnSearchPlace" class="primary" aria-label="Zoek">🔍</button>
-        <button id="btnNear" class="ghost" aria-label="Routes rond mijn locatie">📍</button>
+        <button id="btnSearchPlace" class="primary" aria-label="Zoek"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14zM16 16l5 5"/></svg></button>
+        <button id="btnNear" class="ghost" aria-label="Routes rond mijn locatie"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12zM12 7v4M10 9h4"/></svg></button>
       </div>
-      <label class="btn ghost file wide-file">📂 GPX<input type="file" class="gpx-pick" multiple></label>
+      <label class="btn ghost file wide-file"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6l2 3h10v10H3z"/></svg> GPX<input type="file" class="gpx-pick" multiple></label>
       <div class="chips" id="filterChips">
         <button data-f="all" class="chip on">Alles</button>
         <button data-f="short" class="chip">&lt; 8 km</button>
         <button data-f="mid" class="chip">8–15 km</button>
         <button data-f="long" class="chip">&gt; 15 km</button>
         <button data-f="loop" class="chip">Lussen</button>
-        <button data-f="community" class="chip">Gemeenschap</button>
+        <button data-f="community" class="chip">Community</button>
       </div>
       <button id="btnSearchArea" class="hidden">Zoek</button>
       <p class="hint" id="discoverHint"></p>
@@ -152,8 +152,8 @@
         </div>
         <div class="fld"><span class="fld-title">Voorkeur</span>
           <div class="chips wrap" id="genStyle">
-            <button type="button" class="chip on" data-v="scenic">🌳 Mooiste</button>
-            <button type="button" class="chip" data-v="fast">⚡ Snelste</button>
+            <button type="button" class="chip on" data-v="scenic">Mooiste</button>
+            <button type="button" class="chip" data-v="fast">Snelste</button>
           </div>
         </div>
         <button type="submit" class="wide primary big" id="genGo">Genereer route</button>
@@ -167,7 +167,7 @@
         <button id="planRouteMode" class="chip on" data-mode="paths">Paden</button>
         <button id="planLineMode" class="chip" data-mode="line">Recht</button>
         <button id="planLoop" class="chip">Lus</button>
-        <button id="planSights" class="chip" aria-label="Bezienswaardigheden">★</button>
+        <button id="planSights" class="chip" aria-label="Bezienswaardigheden"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.8 5.8 6.2.8-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.600l6.2-.8z"/></svg></button>
       </div>
       <div class="plan-stats">
         <div><b id="planDist">0,0</b><span>km</span></div>
@@ -175,8 +175,8 @@
         <div><b id="planTime">0:00</b><span>geschat</span></div>
       </div>
       <div class="row">
-        <button id="planUndo" class="ghost" aria-label="Ongedaan">↶</button>
-        <button id="planClear" class="ghost" aria-label="Wissen">🗑️</button>
+        <button id="planUndo" class="ghost" aria-label="Ongedaan"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7l-5 5l5 5M4 12h10a5 5 0 0 1 5 5"/></svg></button>
+        <button id="planClear" class="ghost" aria-label="Wissen"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
         <button id="planSave" class="primary">Bekijk &amp; start</button>
       </div>
       </div>
@@ -196,7 +196,7 @@
     <div class="panel hidden" id="tab-record">
       
       <button id="btnRecord" class="wide primary big">Start opname</button>
-      <p class="hint small">📱 Scherm aan houden</p>
+      <p class="hint small"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v18H7zM11 18h2"/></svg> Scherm aan houden</p>
     </div>
   </section>
 
@@ -261,6 +261,15 @@
   </div>
 
   <div id="busy" class="hidden" role="status" aria-label="Laden"><i></i></div>
+  <div id="peek" class="hidden">
+    <button id="peekBack" aria-label="Terug naar het menu"></button>
+    <div class="peek-row">
+      <button id="peekPrev" aria-label="Vorige route">‹</button>
+      <button id="peekInfo"><b id="peekName"></b><small id="peekMeta"></small></button>
+      <button id="peekNext" aria-label="Volgende route">›</button>
+      <button id="peekStart" class="primary">Start</button>
+    </div>
+  </div>
   <div id="toast" class="toast hidden" role="status"></div>
 
   <script src="vendor/leaflet/leaflet.js"></script>

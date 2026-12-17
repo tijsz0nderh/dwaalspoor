@@ -42,6 +42,13 @@ export async function findOsmRoutes(b) {
     .filter((e) => e.tags && (e.tags.name || e.tags.ref))
     // Knooppuntverbindingen (enkel twee nummers) zijn geen echte routes.
     .filter((e) => !/^\d{1,3}\s*[-–]\s*\d{1,3}$/.test(e.tags.name || e.tags.ref || ""))
+    // Geen "routes" van minder dan 1 km.
+    .filter((e) => {
+      const km = parseFloat(String(e.tags.distance || "").replace(",", "."));
+      if (km) return km >= 1;
+      const x = e.bounds;
+      return !x || haversine([x.minlat, x.minlon], [x.maxlat, x.maxlon]) >= 400;
+    })
     .map((e) => {
       const t = e.tags;
       const distKm = parseFloat(String(t.distance || "").replace(",", "."));
@@ -272,7 +279,7 @@ export async function findStarts(b) {
     const t = r.tags || {};
     const tagged = parseFloat(String(t.distance || "").replace(",", "."));
     const meters = tagged ? tagged * 1000 : lines.reduce((sum, l) => sum + l.slice(1).reduce((d, p, i) => d + haversine(l[i], p), 0), 0);
-    best.routes.push({ name: t.name || t.ref || "Wandelroute", color: t.colour || (t["osmc:symbol"] || "").split(":")[0] || "#4e6b66", km: meters / 1000, lines });
+    if (meters >= 1000) best.routes.push({ name: t.name || t.ref || "Wandelroute", color: t.colour || (t["osmc:symbol"] || "").split(":")[0] || "#4e6b66", km: meters / 1000, lines });
   }
   return spots.filter((s) => s.routes.length);
 }

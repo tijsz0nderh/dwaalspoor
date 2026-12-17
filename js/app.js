@@ -112,11 +112,42 @@ $("btnLocate").onclick = () => {
 // ------------------------------------------------------------------ onderblad
 const sheet = $("sheet");
 const SIZES = ["min", "mid", "max"];
-function setSheet(size) { sheet.dataset.size = size; }
+function setSheet(size) { sheet.dataset.size = size; hidePeek(); }
+let peekGen = false;
+function hidePeek() { $("peek")?.classList.add("hidden"); document.body.classList.remove("peeking"); }
+function showPeek(isGen) {
+  peekGen = isGen;
+  const v = isGen ? gen.list[gen.sel] : null;
+  const dist = isGen ? v.stats.length : current.distance, up = isGen ? v.stats.up : current.up;
+  $("peekName").textContent = isGen ? `Route ${gen.sel + 1} van ${gen.list.length}` : current.name;
+  $("peekMeta").textContent = `${G.km(dist)} km · ${G.duration(G.estimate(dist, up || 0, CFG))}${up ? ` · ↑ ${up} m` : ""}${isGen && v.stats.unpaved != null ? ` · ${pct(v.stats.unpaved)} onverhard` : ""}`;
+  $("peekPrev").hidden = $("peekNext").hidden = !isGen || gen.list.length < 2;
+  $("peek").classList.remove("hidden"); document.body.classList.add("peeking");
+}
+function stepGen(d) {
+  if (!peekGen || gen.list.length < 2) return;
+  gen.sel = (gen.sel + d + gen.list.length) % gen.list.length;
+  renderGen(true);
+}
+$("peekPrev").onclick = () => stepGen(-1);
+$("peekNext").onclick = () => stepGen(1);
+let swipeX = null;
+$("peek").addEventListener("touchstart", (e) => { swipeX = e.touches[0].clientX; }, { passive: true });
+$("peek").addEventListener("touchend", (e) => {
+  const dx = e.changedTouches[0].clientX - swipeX;
+  if (Math.abs(dx) > 50) stepGen(dx < 0 ? 1 : -1);
+}, { passive: true });
+$("peekBack").onclick = () => setSheet(activeTab === "plan" && planMode === "draw" ? "min" : "max");
+$("peekInfo").onclick = async () => { if (peekGen) await openGenerated(); openModal("detail"); };
+$("peekStart").onclick = async () => {
+  if (peekGen) await openGenerated();
+  hidePeek();
+  if (current) tracker.start(current);
+};
 $("homeBar").onclick = () => setSheet("max");
 $("backMap").onclick = () => {
   sheet.classList.add("closing");
-  setTimeout(() => { sheet.classList.remove("closing"); setSheet("min"); }, 250);
+  setTimeout(() => { sheet.classList.remove("closing"); setSheet("min"); }, 380);
 };
 $("btnNear").onclick = () => {
   $("busy").classList.remove("hidden");
@@ -282,7 +313,7 @@ function drawRoute(r, fit = true) {
       next += 1000;
     }
   }
-  if (fit) map.fitBounds(G.bounds(r.coords), { padding: [40, 40], paddingBottomRight: [20, window.innerHeight * 0.45] });
+  if (fit) map.fitBounds(G.bounds(r.coords), { padding: [40, 40], paddingBottomRight: [30, 170] });
 }
 
 async function ensureCoords(r) {
@@ -313,7 +344,7 @@ async function openDetail(r, opts = {}) {
   fillDetailStats(r);
   $("dDelete").classList.toggle("hidden", !(r.source === "mine" || r.source === "hike"));
   $("dSave").classList.toggle("hidden", r.saved === true);
-  openModal("detail");
+  showPeek(false);
   drawProfile(r);
 }
 
@@ -820,7 +851,8 @@ function renderGen(fit) {
   const cur = gen.list[gen.sel];
   L.polyline(cur.coords, { className: "route-casing", interactive: false }).addTo(gen.layer);
   L.polyline(cur.coords, { className: "route-line", interactive: false }).addTo(gen.layer);
-  if (fit) map.fitBounds(G.bounds(cur.coords), { padding: [30, 30], paddingBottomRight: [20, window.innerHeight * 0.5] });
+  if (fit) { sheet.dataset.size = "min"; map.fitBounds(G.bounds(cur.coords), { padding: [30, 30], paddingBottomRight: [30, 170] }); }
+  if (fit || peekGen && document.body.classList.contains("peeking")) showPeek(true);
   $("genList").innerHTML = gen.list.map((v, i) => {
     const a = v.stats;
     const surf = a.paved == null ? "" : `<div class="bar"><i class="u" style="width:${pct(a.unpaved)}"></i><i class="p" style="width:${pct(a.paved)}"></i></div>
@@ -846,7 +878,7 @@ function openGenerated() {
     desc: a.paved == null ? "Automatisch gemaakt langs wandelpaden." : `Automatisch gemaakt: ${pct(a.unpaved)} onverhard, ${pct(a.paved)} verhard.`,
     coords: v.coords, distance: a.length, up: v.coords.some((c) => c[2] != null) ? a.up : undefined, loop: gen.opts.loop
   };
-  openDetail(r);
+  return openDetail(r);
 }
 
 // ------------------------------------------------------------------ knooppunten
@@ -1231,3 +1263,25 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
 
 // Voor testen in de console
 window.wandelvrij = { map, tracker, store, openDetail };
+
+// Knooppunten: enkel bij zelf tekenen.
+const drawNodes = L.layerGroup().addTo(map);
+let drawKey = "";
+async function loadDrawNodes() {
+  const on = document.body.classList.contains("drawing") && map.getZoom() >= 12;
+  if (!on) { drawNodes.clearLayers(); drawKey = ""; return; }
+  const key = map.getBounds().toBBoxString();
+  if (key === drawKey) return;
+  drawKey = key;
+  try {
+    const nodes = await S.findNodes(map.getBounds());
+    if (key !== drawKey) return;
+    drawNodes.clearLayers();
+    for (const n of nodes) {
+      L.marker([n.lat, n.lon], { icon: L.divIcon({ className: "knoop", html: esc(n.ref), iconSize: [30, 30] }) })
+        .on("click", () => addPlanPoint([n.lat, n.lon])).addTo(drawNodes);
+    }
+  } catch { drawKey = ""; }
+}
+map.on("moveend", loadDrawNodes);
+new MutationObserver(loadDrawNodes).observe(document.body, { attributes: true, attributeFilter: ["class"] });

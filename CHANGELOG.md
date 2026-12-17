@@ -1,5 +1,10 @@
 # Wijzigingen
 
+## 1.8.0
+- Knooppunten bij zelf tekenen.
+- Routekaartje onderaan met Start en bladeren; vloeiende overgang.
+- Lijnicoontjes, streepje bovenaan, geen routes onder 1 km.
+
 ## 1.7.0
 - Startpunten van bewegwijzerde routes met kleur en lengte.
 - Nieuw icoon, blaadjespatroon, warm geel; zoekbalk lager.
