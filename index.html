@@ -20,7 +20,7 @@
   <div id="splash" aria-hidden="true">
     <img src="icons/icon-192.png" alt="" width="128" height="128">
     <b>Dwaalspoor</b>
-    <small>versie 1.4.0</small>
+    <small>versie 1.5.0</small>
   </div>
   <div id="map" aria-label="Kaart"></div>
 
@@ -72,7 +72,7 @@
 
   <div id="infoDlg" class="modal hidden"><div class="modal-card" style="padding:20px">
     <h2>Dwaalspoor</h2>
-    <p class="muted">Versie 1.4.0</p>
+    <p class="muted">Versie 1.5.0</p>
     <p>Routes en kaarten komen van OpenStreetMap en van de Dwaalspoor-gemeenschap.</p>
     <p>Wandelnetwerk en knooppunten in Vlaanderen: bron Toerisme Vlaanderen.</p>
     <p>Meer GPX-bestanden vind je op <a href="https://www.wandelknooppunt.be" target="_blank" rel="noopener">wandelknooppunt.be</a> of <a href="https://www.routen.be" target="_blank" rel="noopener">routen.be</a>. Open ze via Ontdek.</p>
@@ -80,7 +80,9 @@
   </div></div>
 
   <!-- Onderblad -->
-  <section id="sheet" class="sheet" data-size="mid">
+  <section id="sheet" class="sheet" data-size="min">
+    <button id="homeBar">🔍 Zoek of maak een route</button>
+    <button id="backMap">← Kaart</button>
     <div class="grip" id="grip" aria-hidden="true"><i></i></div>
     <nav class="tabs" role="tablist">
       <button role="tab" data-tab="discover" class="active">Ontdek</button>
@@ -93,6 +95,7 @@
       <div class="row">
         <input id="searchPlace" type="search" placeholder="Zoek een route of plaats (bv. GR 5, Muziekbos)" autocomplete="off" enterkeyhint="search">
         <button id="btnSearchPlace" class="primary">Zoek</button>
+        <button id="btnNear" class="ghost" aria-label="Routes rond mijn locatie">📍</button>
       </div>
       <label class="btn ghost file wide-file">GPX-bestand openen<small>bv. gedownload van wandelknooppunt.be</small><input type="file" class="gpx-pick" multiple></label>
       <div class="chips" id="filterChips">
@@ -103,7 +106,7 @@
         <button data-f="loop" class="chip">Lussen</button>
         <button data-f="community" class="chip">Gemeenschap</button>
       </div>
-      <button id="btnSearchArea" class="wide primary">Zoek routes in dit kaartgebied</button>
+      <button id="btnSearchArea" class="hidden">Zoek</button>
       <p class="hint" id="discoverHint"></p>
       <ul class="list" id="routeList"></ul>
     </div>
@@ -174,7 +177,7 @@
       <div class="row">
         <button id="planUndo" class="ghost">Ongedaan</button>
         <button id="planClear" class="ghost">Wissen</button>
-        <button id="planSave" class="primary">Bewaar</button>
+        <button id="planSave" class="primary">Bekijk &amp; start</button>
       </div>
       </div>
     </div>
@@ -257,6 +260,7 @@
     </div>
   </div>
 
+  <div id="busy" class="hidden" role="status" aria-label="Laden"><i></i></div>
   <div id="toast" class="toast hidden" role="status"></div>
 
   <script src="vendor/leaflet/leaflet.js"></script>

@@ -1,5 +1,10 @@
 # Wijzigingen
 
+## 1.5.0
+- Kaart met zoekbalk onderaan, menu op volledig scherm, natuurkleuren.
+- "Bekijk & start" bij zelf tekenen; locatieknop; laadcirkel.
+- Langere doodlopende stukken worden weggeknipt; nieuw wisselicoon.
+
 ## 1.4.0
 - Een lus blijft een lus bij aanpassen.
 - Knoppen om een punt te wissen of te wisselen; nieuwe punten op de logische plaats.

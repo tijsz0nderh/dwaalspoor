@@ -176,19 +176,19 @@ export function destination(p, brg, dist) {
 }
 
 /** Haalt doodlopende uitstapjes (een straat in en via dezelfde weg terug) uit een route. */
-export function removeSpurs(coords, maxLen = 800) {
+export function removeSpurs(coords, maxLen = 2000) {
   const cum = cumulative(coords), out = [];
   const thin = (i, j) => { // ingesloten oppervlakte / lengte: bijna 0 bij heen-en-terug
     const k = 111320 * Math.cos((coords[i][0] * Math.PI) / 180);
     const xy = coords.slice(i, j + 1).map((c) => [(c[1] - coords[i][1]) * k, (c[0] - coords[i][0]) * 111320]);
     let a = 0;
     xy.forEach((p, n) => { const q = xy[(n + 1) % xy.length]; a += p[0] * q[1] - q[0] * p[1]; });
-    return Math.abs(a / 2) / (cum[j] - cum[i]) < 5;
+    return Math.abs(a / 2) / (cum[j] - cum[i]) < 8;
   };
   for (let i = 0; i < coords.length; i++) {
     out.push(coords[i]);
     let end = i;
-    for (let j = i + 2; j < coords.length && cum[j] - cum[i] <= maxLen; j++)
+    for (let j = i + 2; j < coords.length && cum[j] - cum[i] <= Math.min(maxLen, 0.6 * cum[cum.length - 1]); j++)
       if (cum[j] - cum[i] > 20 && haversine(coords[i], coords[j]) < 8 && thin(i, j)) end = j;
     i = end;
   }

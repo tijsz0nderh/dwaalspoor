@@ -113,6 +113,16 @@ $("btnLocate").onclick = () => {
 const sheet = $("sheet");
 const SIZES = ["min", "mid", "max"];
 function setSheet(size) { sheet.dataset.size = size; }
+$("homeBar").onclick = () => setSheet("max");
+$("backMap").onclick = () => setSheet("min");
+$("btnNear").onclick = () => {
+  $("busy").classList.remove("hidden");
+  navigator.geolocation.getCurrentPosition((p) => {
+    $("busy").classList.add("hidden");
+    map.setView([p.coords.latitude, p.coords.longitude], 13, { animate: false });
+    searchArea();
+  }, () => { $("busy").classList.add("hidden"); toast("Locatie niet beschikbaar."); }, { timeout: 10000, enableHighAccuracy: true });
+};
 (() => {
   let y0 = null, size0;
   const grip = $("grip");
@@ -300,14 +310,18 @@ async function ensureCoords(r) {
 
 async function openDetail(r, opts = {}) {
   if (!r) return;
-  try { await ensureCoords(r); } catch (e) { toast(e.message || "Route laden mislukt."); return; }
+  $("busy").classList.toggle("hidden", !!r.coords);
+  try { await ensureCoords(r).catch(() => ensureCoords(r)); } // één keer opnieuw proberen
+  catch (e) { toast(e.message || "Route laden mislukt."); return; }
+  finally { $("busy").classList.add("hidden"); }
+  setSheet("min");
   current = r;
   drawRoute(r);
   $("dSource").textContent = { osm: "OpenStreetMap", community: "Gemeenschap", mine: "Mijn route", plan: "Gepland", hike: "Gewandeld", gen: "Automatisch gemaakt" }[r.source] || "";
   $("dTitle").textContent = r.name;
   $("dDesc").textContent = r.desc || "";
   fillDetailStats(r);
-  $("dDelete").classList.toggle("hidden", !(r.source === "mine" || r.source === "hike" || r.source === "plan"));
+  $("dDelete").classList.toggle("hidden", !(r.source === "mine" || r.source === "hike"));
   $("dSave").classList.toggle("hidden", r.saved === true);
   openModal("detail");
   drawProfile(r);
@@ -480,6 +494,7 @@ async function routesAtTap(e) {
 }
 
 // Punten staan in volgorde in plan.pts; bij een lus loopt het laatste stuk terug naar het eerste.
+const SWAP_ICON = '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10a8 8 0 0 1 14-3M19 2.500v5h-5M19.500 14a8 8 0 0 1-14 3M5 21.500v-5h5"/></svg>';
 let planQueue = Promise.resolve(), swapFrom = null;
 const planHistory = [], segCache = new Map();
 const segKey = (a, b) => [plan.mode, gen.surface, gen.style, a[0], a[1], b[0], b[1]].join();
@@ -545,7 +560,7 @@ function trimJunctions() {
     if (plan.pts[i].keep) continue; // bezienswaardigheid: daar wil je echt naartoe
     let k = 0;
     while (k < Math.min(a.length, b.length) - 1 && G.haversine(a[a.length - 1 - k], b[k]) < 6) k++;
-    if (k < 2 || G.length(b.slice(0, k)) > 500) continue;
+    if (k < 2 || G.length(b.slice(0, k)) > 1000) continue;
     plan.segs[i - 1] = a.slice(0, a.length - k + 1);
     plan.segs[i] = b.slice(k - 1);
     plan.pts[i] = plan.segs[i][0].slice(0, 2);
@@ -627,10 +642,10 @@ function renderPlan() {
       const box = document.createElement("div"); box.className = "pt-actions";
       const add = (cls, label, text, fn) => {
         const b = document.createElement("button");
-        b.className = cls; b.textContent = text; b.setAttribute("aria-label", label); b.onclick = fn; box.append(b);
+        b.className = cls; b.textContent = text; if (cls === "swap") b.innerHTML = SWAP_ICON; b.setAttribute("aria-label", label); b.onclick = fn; box.append(b);
       };
       add("del", `Wis punt ${i + 1}`, "✕", () => removePoint(i));
-      add("swap", `Wissel punt ${i + 1}`, "🗘", () => { swapFrom = i; map.closePopup(); toast(`Tik op het punt waarmee je punt ${i + 1} wilt wisselen.`); });
+      add("swap", `Wissel punt ${i + 1}`, "", () => { swapFrom = i; map.closePopup(); toast(`Tik op het punt waarmee je punt ${i + 1} wilt wisselen.`); });
       L.popup({ offset: [0, -12], closeButton: false, className: "pt-pop" }).setLatLng(m.getLatLng()).setContent(box).openOn(map);
     });
   });
@@ -665,12 +680,7 @@ $("planSave").onclick = () => {
   const coords = planCoords();
   if (coords.length < 2) { toast("Teken eerst een route."); return; }
   const s = S.summarize(coords);
-  pendingSave = { id: uid(), source: "plan", coords, distance: s.distance, up: coords.some((c) => c[2] != null) ? s.up : undefined, down: s.down, loop: s.loop };
-  $("sName").value = "";
-  $("sDesc").value = "";
-  $("sMarked").value = "";
-  $("sTitle").textContent = "Geplande route bewaren";
-  openModal("saveDlg");
+  openDetail({ id: uid(), source: "plan", name: "Getekende route", coords, distance: s.distance, up: coords.some((c) => c[2] != null) ? s.up : undefined, down: s.down, loop: plan.loop || s.loop });
 };
 
 // ------------------------------------------------------------------ routegenerator

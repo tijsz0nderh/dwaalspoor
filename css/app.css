@@ -226,3 +226,24 @@ body.drawing .sheet[data-size="min"] { height: calc(250px + var(--safe-bottom));
 .pt-actions .del { background: #c62828; color: #fff; }
 .pt-actions .swap { background: #ffd21f; color: #222; }
 .poi { display: grid; place-items: center; border-radius: 50%; background: #6a3fb5; color: #fff; border: 2px solid #fff; font-size: 16px; }
+
+/* ---------- 1.5: natuurstijl ---------- */
+:root { --forest: #4e6b66; --forest-2: #4e6b66; --bg: #f0e2da; --card: #fbf8f4; --ink: #444442; --muted: #6f6c64; --line: #e2e0da; --route: #c17a5e;
+  --leaf: radial-gradient(ellipse 5px 9px at 30% 30%, rgba(255,255,255,.13) 98%, transparent), radial-gradient(ellipse 9px 5px at 75% 75%, rgba(255,255,255,.13) 98%, transparent); }
+@media (prefers-color-scheme: dark) { :root { --bg: #232825; --card: #2d3430; --ink: #f0e2da; --muted: #bfb9ae; --line: #46504a; --forest-2: #728579; } }
+.sheet[data-size="mid"], .sheet[data-size="max"] { height: 100dvh; inset: 0; width: auto; max-width: none; margin: 0; border-radius: 0; z-index: 800; padding-top: var(--safe-top); }
+.sheet[data-size="mid"] .grip, .sheet[data-size="max"] .grip, .sheet[data-size="min"] #backMap, #homeBar { display: none; }
+#backMap { flex: none; text-align: left; min-height: 56px; padding: 0 18px; border: 0; color: #fff; font-size: 17px; font-weight: 700; background: var(--leaf), #4e6b66; background-size: 34px 34px; }
+body:not(.drawing) .sheet[data-size="min"] { height: auto; background: transparent; box-shadow: none; }
+body:not(.drawing) .sheet[data-size="min"] > :not(#homeBar) { display: none; }
+body:not(.drawing) .sheet[data-size="min"] #homeBar { display: block; margin: 0 14px calc(14px + var(--safe-bottom)); min-height: 58px; border: 0; border-radius: 30px; color: #fff; font-size: 17px; text-align: left; padding: 0 22px;
+  background: var(--leaf), #4e6b66; background-size: 34px 34px; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
+.primary { background: #c17a5e; border-color: #c17a5e; color: #fff; border-radius: 12px; }
+.chip.on, .seg button.on { background: #728579; border-color: #728579; color: #fff; }
+.tabs button.active { color: var(--ink); border-bottom-color: #b0965e; }
+#genGo { position: sticky; bottom: 0; z-index: 5; box-shadow: 0 -6px 16px rgba(0,0,0,.15); }
+#splash { background: var(--leaf), #4e6b66; background-size: 34px 34px; }
+#busy { position: fixed; inset: 0; z-index: 2500; display: grid; place-items: center; background: rgba(0,0,0,.2); }
+#busy.hidden { display: none; }
+#busy i { width: 54px; height: 54px; border-radius: 50%; border: 6px solid #f0e2da; border-top-color: #c17a5e; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
