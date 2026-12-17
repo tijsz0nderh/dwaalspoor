@@ -1,5 +1,9 @@
 # Wijzigingen
 
+## 1.6.0
+- Zoeken op plaatsnaam toont routes in de buurt.
+- Pijl ^ met schuifanimatie; minder tekst, meer iconen.
+
 ## 1.5.0
 - Kaart met zoekbalk onderaan, menu op volledig scherm, natuurkleuren.
 - "Bekijk & start" bij zelf tekenen; locatieknop; laadcirkel.

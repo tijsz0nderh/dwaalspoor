@@ -247,3 +247,13 @@ body:not(.drawing) .sheet[data-size="min"] #homeBar { display: block; margin: 0 
 #busy.hidden { display: none; }
 #busy i { width: 54px; height: 54px; border-radius: 50%; border: 6px solid #f0e2da; border-top-color: #c17a5e; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------- 1.6 ---------- */
+#backMap { text-align: center; font-size: 30px; line-height: 1; }
+.sheet[data-size="mid"], .sheet[data-size="max"] { animation: sheet-up .25s ease-out; }
+.sheet.closing { animation: sheet-down .25s ease-in forwards !important; }
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes sheet-down { from { transform: none; } to { transform: translateY(100%); } }
+@media (prefers-reduced-motion: reduce) { .sheet { animation-duration: 1ms !important; } }
+#genStyle { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tabs button { line-height: 1.3; font-size: 13px; }

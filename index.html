@@ -20,7 +20,7 @@
   <div id="splash" aria-hidden="true">
     <img src="icons/icon-192.png" alt="" width="128" height="128">
     <b>Dwaalspoor</b>
-    <small>versie 1.5.0</small>
+    <small>versie 1.6.0</small>
   </div>
   <div id="map" aria-label="Kaart"></div>
 
@@ -72,32 +72,32 @@
 
   <div id="infoDlg" class="modal hidden"><div class="modal-card" style="padding:20px">
     <h2>Dwaalspoor</h2>
-    <p class="muted">Versie 1.5.0</p>
+    <p class="muted">Versie 1.6.0</p>
     <p>Routes en kaarten komen van OpenStreetMap en van de Dwaalspoor-gemeenschap.</p>
     <p>Wandelnetwerk en knooppunten in Vlaanderen: bron Toerisme Vlaanderen.</p>
-    <p>Meer GPX-bestanden vind je op <a href="https://www.wandelknooppunt.be" target="_blank" rel="noopener">wandelknooppunt.be</a> of <a href="https://www.routen.be" target="_blank" rel="noopener">routen.be</a>. Open ze via Ontdek.</p>
+    <p>Meer GPX-bestanden vind je op <a href="https://www.wandelknooppunt.be" target="_blank" rel="noopener">wandelknooppunt.be</a>, <a href="https://www.routen.be" target="_blank" rel="noopener">routen.be</a> en <a href="https://www.wandeleninlimburg.be/nl/routes/" target="_blank" rel="noopener">wandeleninlimburg.be</a>. Open ze via Ontdek.</p>
     <button class="primary" data-close>Sluiten</button>
   </div></div>
 
   <!-- Onderblad -->
   <section id="sheet" class="sheet" data-size="min">
-    <button id="homeBar">🔍 Zoek of maak een route</button>
-    <button id="backMap">← Kaart</button>
+    <button id="homeBar" aria-label="Zoek of plan een route">🔍 Zoek · Plan</button>
+    <button id="backMap" aria-label="Terug naar de kaart">^</button>
     <div class="grip" id="grip" aria-hidden="true"><i></i></div>
     <nav class="tabs" role="tablist">
-      <button role="tab" data-tab="discover" class="active">Ontdek</button>
-      <button role="tab" data-tab="plan">Plan</button>
-      <button role="tab" data-tab="mine">Mijn routes</button>
-      <button role="tab" data-tab="record">Opnemen</button>
+      <button role="tab" data-tab="discover" class="active">🔍<br>Zoek</button>
+      <button role="tab" data-tab="plan">✏️<br>Plan</button>
+      <button role="tab" data-tab="mine">⭐<br>Routes</button>
+      <button role="tab" data-tab="record">⏺️<br>Opname</button>
     </nav>
 
     <div class="panel" id="tab-discover">
       <div class="row">
-        <input id="searchPlace" type="search" placeholder="Zoek een route of plaats (bv. GR 5, Muziekbos)" autocomplete="off" enterkeyhint="search">
-        <button id="btnSearchPlace" class="primary">Zoek</button>
+        <input id="searchPlace" type="search" placeholder="Plaats" autocomplete="off" enterkeyhint="search">
+        <button id="btnSearchPlace" class="primary" aria-label="Zoek">🔍</button>
         <button id="btnNear" class="ghost" aria-label="Routes rond mijn locatie">📍</button>
       </div>
-      <label class="btn ghost file wide-file">GPX-bestand openen<small>bv. gedownload van wandelknooppunt.be</small><input type="file" class="gpx-pick" multiple></label>
+      <label class="btn ghost file wide-file">📂 GPX<input type="file" class="gpx-pick" multiple></label>
       <div class="chips" id="filterChips">
         <button data-f="all" class="chip on">Alles</button>
         <button data-f="short" class="chip">&lt; 8 km</button>
@@ -152,8 +152,8 @@
         </div>
         <div class="fld"><span class="fld-title">Voorkeur</span>
           <div class="chips wrap" id="genStyle">
-            <button type="button" class="chip on" data-v="scenic">Mooiste (natuur, rustig)</button>
-            <button type="button" class="chip" data-v="fast">Snelste (kortst, direct)</button>
+            <button type="button" class="chip on" data-v="scenic">🌳 Mooiste</button>
+            <button type="button" class="chip" data-v="fast">⚡ Snelste</button>
           </div>
         </div>
         <button type="submit" class="wide primary big" id="genGo">Genereer route</button>
@@ -162,12 +162,12 @@
       </form>
 
       <div id="drawPane" class="hidden">
-      <p class="hint">Tik op de kaart (of op een knooppunt) om punten toe te voegen. De route volgt automatisch wandelpaden.</p>
+      
       <div class="chips">
-        <button id="planRouteMode" class="chip on" data-mode="paths">Volg paden</button>
-        <button id="planLineMode" class="chip" data-mode="line">Rechte lijn</button>
+        <button id="planRouteMode" class="chip on" data-mode="paths">Paden</button>
+        <button id="planLineMode" class="chip" data-mode="line">Recht</button>
         <button id="planLoop" class="chip">Lus</button>
-        <button id="planSights" class="chip">★ Bezienswaardigheden</button>
+        <button id="planSights" class="chip" aria-label="Bezienswaardigheden">★</button>
       </div>
       <div class="plan-stats">
         <div><b id="planDist">0,0</b><span>km</span></div>
@@ -175,8 +175,8 @@
         <div><b id="planTime">0:00</b><span>geschat</span></div>
       </div>
       <div class="row">
-        <button id="planUndo" class="ghost">Ongedaan</button>
-        <button id="planClear" class="ghost">Wissen</button>
+        <button id="planUndo" class="ghost" aria-label="Ongedaan">↶</button>
+        <button id="planClear" class="ghost" aria-label="Wissen">🗑️</button>
         <button id="planSave" class="primary">Bekijk &amp; start</button>
       </div>
       </div>
@@ -194,9 +194,9 @@
     </div>
 
     <div class="panel hidden" id="tab-record">
-      <p class="hint">Neem een wandeling op zonder route. Je spoor wordt bewaard en kan je delen of als route toevoegen.</p>
+      
       <button id="btnRecord" class="wide primary big">Start opname</button>
-      <p class="hint small">Tip voor iPhone: houd het scherm aan tijdens het wandelen. Safari pauzeert GPS als het scherm vergrendeld is. De Apple Watch-app volgt ook met het scherm uit.</p>
+      <p class="hint small">📱 Scherm aan houden</p>
     </div>
   </section>
 

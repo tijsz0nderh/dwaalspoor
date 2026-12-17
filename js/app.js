@@ -114,7 +114,10 @@ const sheet = $("sheet");
 const SIZES = ["min", "mid", "max"];
 function setSheet(size) { sheet.dataset.size = size; }
 $("homeBar").onclick = () => setSheet("max");
-$("backMap").onclick = () => setSheet("min");
+$("backMap").onclick = () => {
+  sheet.classList.add("closing");
+  setTimeout(() => { sheet.classList.remove("closing"); setSheet("min"); }, 250);
+};
 $("btnNear").onclick = () => {
   $("busy").classList.remove("hidden");
   navigator.geolocation.getCurrentPosition((p) => {
@@ -178,12 +181,12 @@ async function searchArea() {
   if (map.getZoom() < 9) { toast("Zoom wat verder in om routes te zoeken."); return; }
   const b = map.getBounds();
   $("btnSearchArea").disabled = true;
-  $("discoverHint").textContent = "Routes zoeken in OpenStreetMap…";
+  $("discoverHint").textContent = "⏳";
   const inView = community.filter((r) => r.start && b.contains(L.latLng(r.start[0], r.start[1])));
   try {
     const osm = await S.findOsmRoutes(b);
     results = [...inView, ...osm];
-    $("discoverHint").textContent = results.length ? `${results.length} routes gevonden in dit gebied.` : "Geen routes gevonden. Probeer een groter gebied of plan zelf een route.";
+    $("discoverHint").textContent = results.length ? `${results.length} routes` : "Geen routes";
   } catch (e) {
     results = inView;
     $("discoverHint").textContent = "OpenStreetMap is even niet bereikbaar. Probeer straks opnieuw.";
@@ -246,30 +249,17 @@ async function searchText() {
   const q = $("searchPlace").value.trim();
   if (q.length < 2) return;
   $("searchPlace").blur();
-  $("discoverHint").textContent = `Zoeken naar “${q}”…`;
-  const area = map.getBounds().pad(map.getZoom() > 10 ? 3 : 0.5);
-  const [routes, places] = await Promise.allSettled([S.searchRoutesByName(q, area), S.geocode(q)]);
-  const found = routes.status === "fulfilled" ? routes.value : [];
-  placeHit = places.status === "fulfilled" && places.value.length ? places.value[0] : null;
-  results = found;
-  filter = "all";
-  document.querySelectorAll("#filterChips .chip").forEach((x) => x.classList.toggle("on", x.dataset.f === "all"));
-  renderResults();
-  if (placeHit) {
-    const short = placeHit.name.split(",").slice(0, 2).join(",");
-    $("routeList").insertAdjacentHTML("afterbegin", `<li><button class="item place-hit" id="goPlace"><i class="sw" style="background:var(--forest)"></i><span><b>Routes rond ${esc(short)}</b><small>Toon de kaart hier en zoek alle routes in de buurt</small></span></button></li>`);
-    $("goPlace").onclick = () => goToPlace(placeHit);
-  }
-  $("discoverHint").textContent = found.length
-    ? `${found.length} route${found.length > 1 ? "s" : ""} met “${q}” in de naam. Tik om te bekijken.`
-    : placeHit ? "Geen route met die naam, wel een plaats." : "Niets gevonden. Probeer een andere naam of zoek op de kaart.";
-  if (!found.length && placeHit) goToPlace(placeHit);
-  setSheet(found.length ? "max" : "mid");
-}
-function goToPlace(p) {
-  if (p.bbox) map.fitBounds([[p.bbox[0], p.bbox[2]], [p.bbox[1], p.bbox[3]]], { maxZoom: 13 });
-  else map.setView([p.lat, p.lon], 13);
-  setTimeout(searchArea, 400);
+  $("busy").classList.remove("hidden");
+  try {
+    const [p] = await S.geocode(q);
+    if (!p) { toast("Plaats niet gevonden."); return; }
+    filter = "all";
+    document.querySelectorAll("#filterChips .chip").forEach((x) => x.classList.toggle("on", x.dataset.f === "all"));
+    map.setView([p.lat, p.lon], 12, { animate: false });
+    await searchArea();
+    setSheet("max");
+  } catch { toast("Zoeken mislukt."); }
+  finally { $("busy").classList.add("hidden"); }
 }
 
 // ------------------------------------------------------------------ routedetail
