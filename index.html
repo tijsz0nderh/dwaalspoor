@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
   <title>Dwaalspoor</title>
   <meta name="description" content="Gratis, open-source wandelapp: routes zoeken, plannen, volgen en opnemen. Kaarten en routes van OpenStreetMap.">
-  <meta name="theme-color" content="#1d3b2a">
+  <meta name="theme-color" content="#4e6b66">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -20,7 +20,8 @@
   <div id="splash" aria-hidden="true">
     <img src="icons/icon-192.png" alt="" width="128" height="128">
     <b>Dwaalspoor</b>
-    <small>versie 1.8.0</small>
+    <svg class="trail" viewBox="0 0 220 44" aria-hidden="true"><path d="M6 30C30 6 52 44 78 26S104 2 120 16s-8 28-18 14 24-26 46-10 34 14 62-12"/><circle cx="210" cy="10" r="5"/></svg>
+    <small>versie 1.9.0</small>
   </div>
   <div id="map" aria-label="Kaart"></div>
 
@@ -72,7 +73,7 @@
 
   <div id="infoDlg" class="modal hidden"><div class="modal-card" style="padding:20px">
     <h2>Dwaalspoor</h2>
-    <p class="muted">Versie 1.8.0</p>
+    <p class="muted">Versie 1.9.0</p>
     <p>Routes en kaarten komen van OpenStreetMap en van de Dwaalspoor-gemeenschap.</p>
     <p>Startpunten zijn een schatting. Volg ter plaatse de wegwijzers.</p>
     <p>Meer GPX-bestanden vind je op <a href="https://www.wandelknooppunt.be" target="_blank" rel="noopener">wandelknooppunt.be</a>, <a href="https://www.routen.be" target="_blank" rel="noopener">routen.be</a> en <a href="https://www.wandeleninlimburg.be/nl/routes/" target="_blank" rel="noopener">wandeleninlimburg.be</a>. Open ze via Ontdek.</p>
@@ -81,13 +82,13 @@
 
   <!-- Onderblad -->
   <section id="sheet" class="sheet" data-size="min">
-    <button id="homeBar" aria-label="Zoek of plan een route"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14zM16 16l5 5"/></svg> Zoek · Plan</button>
+    <button id="homeBar" aria-label="Zoek of plan een route"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14zM16 16l5 5"/></svg> Plan · Zoek</button>
     <button id="backMap" aria-label="Terug naar de kaart"></button>
     <div class="grip" id="grip" aria-hidden="true"><i></i></div>
     <nav class="tabs" role="tablist">
-      <button role="tab" data-tab="discover" class="active"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14zM16 16l5 5"/></svg><br>Zoek</button>
-      <button role="tab" data-tab="plan"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19z"/></svg><br>Plan</button>
-      <button role="tab" data-tab="mine"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.8 5.8 6.2.8-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.600l6.2-.8z"/></svg><br>Routes</button>
+      <button role="tab" data-tab="plan" class="active"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19z"/></svg><br>Plan</button>
+      <button role="tab" data-tab="discover"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14zM16 16l5 5"/></svg><br>Zoek</button>
+      <button role="tab" data-tab="mine"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.8 5.8 6.2.8-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.600l6.2-.8z"/></svg><br>Mijn routes</button>
       <button role="tab" data-tab="record"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg><br>Opname</button>
     </nav>
 
@@ -106,6 +107,7 @@
         <button data-f="loop" class="chip">Lussen</button>
         <button data-f="community" class="chip">Community</button>
       </div>
+      <p class="hint small">Routes uit OpenStreetMap. Laden kan even duren.</p>
       <button id="btnSearchArea" class="hidden">Zoek</button>
       <p class="hint" id="discoverHint"></p>
       <ul class="list" id="routeList"></ul>
@@ -270,6 +272,12 @@
       <button id="peekStart" class="primary">Start</button>
     </div>
   </div>
+  <button id="wx" class="hidden" aria-label="Weer"></button>
+  <div id="wxDlg" class="modal hidden"><div class="modal-card">
+    <button class="close" data-close aria-label="Sluiten">×</button>
+    <div id="wxBody"></div>
+    <p class="muted small">Weer: Open-Meteo</p>
+  </div></div>
   <div id="toast" class="toast hidden" role="status"></div>
 
   <script src="vendor/leaflet/leaflet.js"></script>

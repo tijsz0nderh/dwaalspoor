@@ -176,7 +176,7 @@ export function destination(p, brg, dist) {
 }
 
 /** Haalt doodlopende uitstapjes (een straat in en via dezelfde weg terug) uit een route. */
-export function removeSpurs(coords, maxLen = 2000) {
+function removeThin(coords, maxLen = 800) {
   const cum = cumulative(coords), out = [];
   const thin = (i, j) => { // ingesloten oppervlakte / lengte: bijna 0 bij heen-en-terug
     const k = 111320 * Math.cos((coords[i][0] * Math.PI) / 180);
@@ -194,3 +194,18 @@ export function removeSpurs(coords, maxLen = 2000) {
   }
   return out;
 }
+
+/** Knipt elk stuk weg dat meteen over dezelfde weg terugkeert, hoe lang ook (tot 40% van de route). */
+function removeBacktracks(coords) {
+  const max = 0.4 * length(coords), out = [];
+  let cut = 0;
+  for (const p of coords) {
+    const top = out[out.length - 1], prev = out[out.length - 2];
+    if (top && haversine(top, p) < 3) continue;
+    if (prev && haversine(prev, p) < 8 && cut + haversine(top, p) * 2 <= max) { cut += haversine(top, p) * 2; out.pop(); continue; }
+    cut = 0;
+    out.push(p);
+  }
+  return out;
+}
+export const removeSpurs = (coords, maxLen = 2000) => removeThin(removeBacktracks(coords), maxLen);

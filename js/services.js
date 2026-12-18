@@ -279,7 +279,7 @@ export async function findStarts(b) {
     const t = r.tags || {};
     const tagged = parseFloat(String(t.distance || "").replace(",", "."));
     const meters = tagged ? tagged * 1000 : lines.reduce((sum, l) => sum + l.slice(1).reduce((d, p, i) => d + haversine(l[i], p), 0), 0);
-    if (meters >= 1000) best.routes.push({ name: t.name || t.ref || "Wandelroute", color: t.colour || (t["osmc:symbol"] || "").split(":")[0] || "#4e6b66", km: meters / 1000, lines });
+    if (meters >= 1000) best.routes.push({ symbol: t["osmc:symbol"], name: t.name || t.ref || "Wandelroute", color: t.colour || (t["osmc:symbol"] || "").split(":")[0] || "#4e6b66", km: meters / 1000, lines });
   }
   return spots.filter((s) => s.routes.length);
 }

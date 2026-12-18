@@ -1,3 +1,4 @@
+import { removeSpurs, length } from "./geo.js";
 // Routegenerator: maakt automatisch een lus of een route naar een bestemming langs wandelpaden.
 // Werkwijze: we leggen tussenpunten rond je startpunt (lus) of naast de rechte lijn (omweg),
 // laten BRouter er een wandelroute door berekenen, passen de afstand bij tot ze klopt,
@@ -156,7 +157,8 @@ export async function generate(opts, progress = () => {}) {
     const cells = cellSet(r.coords);
     if (kept.some((k) => similarity(k.cells, cells) > 0.8)) continue;
     const stats = analyse(r);
-    kept.push({ coords: r.coords, stats, score: score(stats, o), cells });
+    stats.length = length(removeSpurs(r.coords));
+    kept.push({ coords: removeSpurs(r.coords), stats, score: score(stats, o), cells });
   }
   // Bij "mooiste" vallen varianten met veel drukke weg af, als er betere zijn.
   if (opts.style === "scenic" && kept.some((v) => (v.stats.busy || 0) < 0.1)) kept.splice(0, kept.length, ...kept.filter((v) => (v.stats.busy || 0) < 0.1));

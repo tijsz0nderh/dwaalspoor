@@ -121,11 +121,13 @@ function showPeek(isGen) {
   const dist = isGen ? v.stats.length : current.distance, up = isGen ? v.stats.up : current.up;
   $("peekName").textContent = isGen ? `Route ${gen.sel + 1} van ${gen.list.length}` : current.name;
   $("peekMeta").textContent = `${G.km(dist)} km · ${G.duration(G.estimate(dist, up || 0, CFG))}${up ? ` · ↑ ${up} m` : ""}${isGen && v.stats.unpaved != null ? ` · ${pct(v.stats.unpaved)} onverhard` : ""}`;
-  $("peekPrev").hidden = $("peekNext").hidden = !isGen || gen.list.length < 2;
+  $("peekPrev").hidden = $("peekNext").hidden = (isGen ? gen.list.length : siblings().length) < 2;
   $("peek").classList.remove("hidden"); document.body.classList.add("peeking");
 }
+const siblings = () => { const l = results.filter(passes); return l.includes(current) ? l : []; };
 function stepGen(d) {
-  if (!peekGen || gen.list.length < 2) return;
+  if (!peekGen) { const l = siblings(); if (l.length > 1) openDetail(l[(l.indexOf(current) + d + l.length) % l.length]); return; }
+  if (gen.list.length < 2) return;
   gen.sel = (gen.sel + d + gen.list.length) % gen.list.length;
   renderGen(true);
 }
@@ -172,7 +174,7 @@ $("btnNear").onclick = () => {
   });
 })();
 
-let activeTab = "discover";
+let activeTab = "plan";
 document.querySelectorAll(".tabs button").forEach((b) => {
   b.onclick = () => {
     activeTab = b.dataset.tab;
@@ -212,7 +214,7 @@ async function searchArea() {
   if (map.getZoom() < 9) { toast("Zoom wat verder in om routes te zoeken."); return; }
   const b = map.getBounds();
   $("btnSearchArea").disabled = true;
-  $("discoverHint").textContent = "⏳";
+  $("discoverHint").textContent = "";
   const inView = community.filter((r) => r.start && b.contains(L.latLng(r.start[0], r.start[1])));
   try {
     const osm = await S.findOsmRoutes(b);
@@ -888,6 +890,7 @@ const startLine = L.layerGroup();
 $("btnNodes").onclick = () => {
   nodesOn = !nodesOn;
   $("btnNodes").classList.toggle("on", nodesOn);
+  if (nodesOn) clearRoutes();
   if (nodesOn) { nodeLayer.addTo(map); startLine.addTo(map); nodesKey = ""; loadNodes(); }
   else { map.removeLayer(nodeLayer); map.removeLayer(startLine); }
 };
@@ -907,7 +910,7 @@ async function loadNodes() {
       const box = document.createElement("div"); box.className = "start-list";
       for (const r of st.routes.sort((x, y) => x.km - y.km)) {
         const btn = document.createElement("button");
-        btn.innerHTML = `<i style="background:${esc(r.color)}"></i><span>${esc(r.name)}</span><b>${r.km.toFixed(1).replace(".", ",")} km</b>`;
+        btn.innerHTML = `${trailSign(r)}<span>${esc(r.name)}</span><b>${r.km.toFixed(1).replace(".", ",")} km</b>`;
         btn.onclick = () => { startLine.clearLayers(); L.polyline(r.lines, { color: r.color, weight: 5, interactive: false }).addTo(startLine); };
         box.append(btn);
       }
@@ -1068,7 +1071,7 @@ const tracker = {
       this.offCount++;
       if (this.offCount >= 3) {
         this.alert(`Je bent ${Math.round(n.dist)} m van de route afgeweken`, "warn");
-        if (!this.offAlerted) { this.offAlerted = true; signal("Let op, je loopt verkeerd. Volg de paarse lijn."); }
+        if (!this.offAlerted) { this.offAlerted = true; signal("Let op, je loopt verkeerd. Volg de gele lijn."); }
         this.showWayBack(pos);
       }
     } else {
@@ -1089,7 +1092,7 @@ const tracker = {
     }
   },
 
-  // Paarse lijn naar het dichtstbijzijnde punt van het stuk dat je nog moet wandelen.
+  // Gele lijn naar het dichtstbijzijnde punt van het stuk dat je nog moet wandelen.
   async showWayBack(pos) {
     const now = Date.now();
     if (this.backFrom && (now - this.backFrom.t < 15000 || G.haversine(pos, this.backFrom.pos) < 30)) return;
@@ -1106,7 +1109,7 @@ const tracker = {
     try { path = await S.routeBetween([pos, best]); } catch { path = [pos, best]; }
     if (!this.active || !this.offAlerted || this.backFrom !== from) return;
     if (this.backLine) this.backLine.setLatLngs(path);
-    else this.backLine = L.polyline(path, { color: "#9c27b0", weight: 6, dashArray: "10 8", interactive: false }).addTo(trackLayer);
+    else this.backLine = L.polyline(path, { color: "#f5a81f", weight: 6, dashArray: "10 8", interactive: false }).addTo(trackLayer);
   },
   hideWayBack() {
     if (this.backLine) trackLayer.removeLayer(this.backLine);
@@ -1285,3 +1288,60 @@ async function loadDrawNodes() {
 }
 map.on("moveend", loadDrawNodes);
 new MutationObserver(loadDrawNodes).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+
+// Kaart leegmaken bij wisselen tussen Plan en Zoek.
+function clearRoutes() { routeLayer.clearLayers(); listLayer.clearLayers(); startLine.clearLayers(); clearGenerated(); current = null; hidePeek(); }
+function startsOff() { if (nodesOn) $("btnNodes").click(); }
+document.querySelectorAll('.tabs [data-tab="plan"], .tabs [data-tab="discover"]').forEach((b) => b.addEventListener("click", () => {
+  clearRoutes();
+  if (b.dataset.tab === "discover") { startsOff(); map.removeLayer(planLayer); $("routeList").innerHTML = ""; results = []; }
+  else planLayer.addTo(map);
+}));
+["btnSearchPlace", "btnNear"].forEach((id) => $(id).addEventListener("click", startsOff));
+$("searchPlace").addEventListener("keydown", (e) => { if (e.key === "Enter") startsOff(); });
+document.querySelector('.tabs [data-tab="plan"]').click();
+setSheet("min");
+
+// Weer voor de plek die je op de kaart bekijkt (Open-Meteo).
+const wxIcon = (code) => {
+  const cloud = "M7 18h10a4 4 0 0 0 0-8a6 6 0 0 0-11.500 1.500A3.300 3.300 0 0 0 7 18z";
+  const d = code <= 1 ? "M12 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"
+    : code <= 3 ? cloud : code <= 48 ? "M4 9h16M3 13h18M5 17h14"
+    : code >= 95 ? cloud + "M12 17l-2 3h3l-2 3" : (code >= 71 && code <= 77) || code === 85 || code === 86 ? cloud + "M8 21h.1M12 22h.1M16 21h.1"
+    : cloud + "M9 20l-1 2M13 20l-1 2M17 20l-1 2";
+  return `<svg class="ic" viewBox="0 0 24 24"><path d="${d}"/></svg>`;
+};
+let wxAt = null, wxTime = 0, wxTimer;
+async function loadWeather() {
+  const c = map.getCenter();
+  if (map.getZoom() < 8 || (wxAt && c.distanceTo(wxAt) < 5000 && Date.now() - wxTime < 9e5)) return;
+  wxAt = c; wxTime = Date.now();
+  try {
+    const w = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${c.lat.toFixed(3)}&longitude=${c.lng.toFixed(3)}&current=temperature_2m,weather_code,wind_speed_10m&hourly=temperature_2m,precipitation_probability,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=4`)).json();
+    if (wxAt !== c) return;
+    const t = Math.round(w.current.temperature_2m);
+    $("wx").innerHTML = `${wxIcon(w.current.weather_code)} ${t}°`;
+    $("wx").classList.remove("hidden");
+    const from = w.hourly.time.findIndex((x) => x >= w.current.time.slice(0, 13));
+    const row = (label, code, temp, rain) => `<div class="wx-row"><span>${label}</span>${wxIcon(code)}<b>${temp}</b><small>${rain ?? "–"}% neerslag</small></div>`;
+    $("wxBody").innerHTML = `<h2>${wxIcon(w.current.weather_code)} ${t}°</h2><p>Wind ${Math.round(w.current.wind_speed_10m)} km/u</p>`
+      + [0, 2, 4, 6, 8].map((k) => from + k).filter((i) => i >= 0 && w.hourly.time[i]).map((i) => row(w.hourly.time[i].slice(11, 16), w.hourly.weather_code[i], `${Math.round(w.hourly.temperature_2m[i])}°`, w.hourly.precipitation_probability[i])).join("")
+      + "<hr>" + w.daily.time.map((day, i) => row(new Date(day).toLocaleDateString("nl-BE", { weekday: "short" }), w.daily.weather_code[i], `${Math.round(w.daily.temperature_2m_min[i])}° / ${Math.round(w.daily.temperature_2m_max[i])}°`, w.daily.precipitation_probability_max[i])).join("");
+  } catch { wxAt = null; $("wx").classList.add("hidden"); }
+}
+map.on("moveend", () => { clearTimeout(wxTimer); wxTimer = setTimeout(loadWeather, 800); });
+$("wx").onclick = () => openModal("wxDlg");
+loadWeather();
+
+// Het teken van de wegwijzer, in de juiste kleur.
+function trailSign(r) {
+  const t = `${r.symbol || ""} ${r.name}`.toLowerCase();
+  const colors = [[/blue|blauw/, "#1e6fd9"], [/red|rode|rood/, "#d32f2f"], [/yellow|gele|geel/, "#f2c200"], [/green|groen/, "#2e8b3d"], [/orange|oranje/, "#f57c00"], [/purple|paars/, "#7b3fb5"], [/black|zwart/, "#222"], [/white|witte?\b/, "#fff"]];
+  const fore = (r.symbol || "").split(":").slice(2).join(" ") + " " + r.name.toLowerCase();
+  const color = colors.find(([re]) => re.test(fore))?.[1] || colors.find(([re]) => re.test(t))?.[1] || r.color;
+  const shape = /triangle|driehoek/.test(t) ? "M12 3l10 18H2z" : /diamond|ruit/.test(t) ? "M12 2l10 10-10 10L2 12z"
+    : /rectangle|bar|rechthoek|balk/.test(t) ? "M3 8h18v8H3z" : /square|vierkant/.test(t) ? "M4 4h16v16H4z"
+    : /cross|kruis/.test(t) ? "M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" : /hexagon|zeshoek/.test(t) ? "M7 3h10l5 9-5 9H7l-5-9z"
+    : "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z";
+  return `<svg class="sign" viewBox="0 0 24 24"><path d="${shape}" fill="${esc(color)}"/></svg>`;
+}

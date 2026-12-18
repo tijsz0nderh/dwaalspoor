@@ -1,5 +1,13 @@
 # Wijzigingen
 
+## 1.9.0
+- Weer linksboven; tekens van wegwijzers bij startpunten.
+- Plan eerst; kaart leeg bij wisselen; bladeren door zoekresultaten.
+- Doodlopende stukken beter weggeknipt; donker menu.
+
+## 1.8.1
+- Rand rond het icoon op het beginscherm.
+
 ## 1.8.0
 - Knooppunten bij zelf tekenen.
 - Routekaartje onderaan met Start en bladeren; vloeiende overgang.
