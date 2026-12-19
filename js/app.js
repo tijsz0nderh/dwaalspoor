@@ -112,7 +112,11 @@ $("btnLocate").onclick = () => {
 // ------------------------------------------------------------------ onderblad
 const sheet = $("sheet");
 const SIZES = ["min", "mid", "max"];
-function setSheet(size) { sheet.dataset.size = size; hidePeek(); }
+function setSheet(size) {
+  sheet.dataset.size = size; hidePeek();
+  if (size !== "min" || document.body.classList.contains("drawing") || tracker.active) return;
+  if (current) showPeek(false); else if (gen.list.length) showPeek(true);
+}
 let peekGen = false;
 function hidePeek() { $("peek")?.classList.add("hidden"); document.body.classList.remove("peeking"); }
 function showPeek(isGen) {
@@ -212,6 +216,7 @@ $("filterChips").addEventListener("click", (e) => {
 $("btnSearchArea").onclick = searchArea;
 async function searchArea() {
   if (map.getZoom() < 9) { toast("Zoom wat verder in om routes te zoeken."); return; }
+  clearForSearch();
   const b = map.getBounds();
   $("btnSearchArea").disabled = true;
   $("discoverHint").textContent = "";
@@ -795,7 +800,13 @@ $("genForm").addEventListener("submit", async (e) => {
   await runGenerator();
 });
 
+function clearForSearch() {
+  routeLayer.clearLayers(); listLayer.clearLayers(); startLine.clearLayers();
+  gen.layer.eachLayer((l) => { if (!Object.values(gen.pins).includes(l)) gen.layer.removeLayer(l); });
+  current = null; hidePeek();
+}
 async function runGenerator() {
+  clearForSearch();
   const btn = $("genGo"), status = $("genStatus");
   btn.disabled = true;
   $("genList").innerHTML = "";
@@ -889,6 +900,7 @@ let nodesOn = false, nodesKey = "";
 const startLine = L.layerGroup();
 $("btnNodes").onclick = () => {
   nodesOn = !nodesOn;
+  toast(nodesOn ? "Startpunten van bewegwijzerde routes" : "Startpunten uit");
   $("btnNodes").classList.toggle("on", nodesOn);
   if (nodesOn) clearRoutes();
   if (nodesOn) { nodeLayer.addTo(map); startLine.addTo(map); nodesKey = ""; loadNodes(); }
@@ -897,7 +909,7 @@ $("btnNodes").onclick = () => {
 map.on("moveend", () => { if (nodesOn) loadNodes(); });
 
 async function loadNodes() {
-  if (map.getZoom() < 12) { toast("Zoom verder in"); return; }
+  if (map.getZoom() < 13) { toast("Zoom verder in om startpunten te zien"); return; }
   const b = map.getBounds(), key = b.toBBoxString();
   if (key === nodesKey) return;
   nodesKey = key;
@@ -1018,7 +1030,12 @@ const tracker = {
   },
 
   async keepAwake() {
-    try { if ("wakeLock" in navigator) this.wake = await navigator.wakeLock.request("screen"); } catch { /* niet ondersteund */ }
+    const key = this.route ? "awakeRoute" : "awakeRec";
+    const on = localStorage.getItem(key) ?? (this.route ? "1" : "0");
+    $("btnAwake").classList.toggle("on", on === "1");
+    try { this.wake && (await this.wake.release()); } catch {}
+    this.wake = null;
+    try { if (on === "1" && "wakeLock" in navigator) this.wake = await navigator.wakeLock.request("screen"); } catch { /* niet ondersteund */ }
   },
 
   onFix(p) {
@@ -1248,13 +1265,14 @@ function signal(text, good = false) {
     tracker.trackLine.setLatLngs(act.track);
     tracker.lastFixTime = Date.now();
     toast("Je onderbroken wandeling loopt verder.", 4500);
+    navigator.geolocation.getCurrentPosition((p) => { updateMe(p); map.setView(me.pos, 16, { animate: false }); }, () => {}, { enableHighAccuracy: true, timeout: 10000 });
   }
   // Start de GPS meteen als die al toegelaten is.
   try {
     const st = await navigator.permissions?.query({ name: "geolocation" });
     if (st && st.state === "granted") {
       startWatch();
-      navigator.geolocation.getCurrentPosition((p) => { updateMe(p); if (!tracker.active) map.setView(me.pos, 14); }, () => {}, { enableHighAccuracy: true, timeout: 10000 });
+      navigator.geolocation.getCurrentPosition((p) => { updateMe(p); map.setView(me.pos, tracker.active ? 16 : 14); }, () => {}, { enableHighAccuracy: true, timeout: 10000 });
     }
   } catch {}
   renderMine();
@@ -1345,3 +1363,35 @@ function trailSign(r) {
     : "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z";
   return `<svg class="sign" viewBox="0 0 24 24"><path d="${shape}" fill="${esc(color)}"/></svg>`;
 }
+
+$("btnAwake").onclick = () => {
+  const key = tracker.route ? "awakeRoute" : "awakeRec";
+  const on = (localStorage.getItem(key) ?? (tracker.route ? "1" : "0")) === "1";
+  localStorage.setItem(key, on ? "0" : "1");
+  tracker.keepAwake();
+  toast(on ? "Scherm mag uitgaan" : "Scherm blijft aan");
+};
+
+// Bewaarde route verwijderen: even vasthouden en naar links vegen.
+(() => {
+  const list = $("myRoutes"); let item = null, x0 = 0, y0 = 0, timer = null, armed = false;
+  const reset = () => { clearTimeout(timer); if (item) { item.style.transform = ""; item.style.opacity = ""; } item = null; armed = false; };
+  list.addEventListener("touchstart", (e) => {
+    item = e.target.closest("li:has(.item)"); if (!item) return;
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
+    timer = setTimeout(() => { armed = true; item.classList.add("armed"); navigator.vibrate?.(20); }, 450);
+  }, { passive: true });
+  list.addEventListener("touchmove", (e) => {
+    if (!item) return;
+    const dx = e.touches[0].clientX - x0;
+    if (!armed) { if (Math.abs(dx) > 10 || Math.abs(e.touches[0].clientY - y0) > 10) reset(); return; }
+    e.preventDefault(); item.style.transform = `translateX(${Math.min(0, dx)}px)`; item.style.opacity = String(1 + Math.min(0, dx) / 300);
+  }, { passive: false });
+  list.addEventListener("touchend", async (e) => {
+    if (!item) return;
+    const dx = e.changedTouches[0].clientX - x0, id = item.querySelector(".item")?.dataset.id, was = armed;
+    item.classList.remove("armed"); reset();
+    if (was && dx < -90 && id && confirm("Deze route verwijderen?")) { await store.del("routes", id); renderMine(); toast("Verwijderd"); }
+  });
+  list.addEventListener("click", (e) => { if (armed) e.stopPropagation(); }, true);
+})();

@@ -1,5 +1,11 @@
 # Wijzigingen
 
+## 1.10.0
+- Hervatten met lopende wandeling zoomt naar je locatie.
+- Routekeuze blijft staan; oude routes verdwijnen bij nieuw zoeken.
+- Bewaarde routes verwijderen met vasthouden en vegen.
+- Scherm aan/uit schakelaar; straten heen en terug beter weggeknipt.
+
 ## 1.9.0
 - Weer linksboven; tekens van wegwijzers bij startpunten.
 - Plan eerst; kaart leeg bij wisselen; bladeren door zoekresultaten.

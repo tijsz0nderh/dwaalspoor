@@ -21,7 +21,7 @@
     <img src="icons/icon-192.png" alt="" width="128" height="128">
     <b>Dwaalspoor</b>
     <svg class="trail" viewBox="0 0 220 44" aria-hidden="true"><path d="M6 30C30 6 52 44 78 26S104 2 120 16s-8 28-18 14 24-26 46-10 34 14 62-12"/><circle cx="210" cy="10" r="5"/></svg>
-    <small>versie 1.9.0</small>
+    <small>versie 1.10.0</small>
   </div>
   <div id="map" aria-label="Kaart"></div>
 
@@ -57,6 +57,7 @@
     <div class="progress"><i id="navProgress"></i></div>
     <div id="navAlert" class="nav-alert hidden"></div>
     <div class="nav-actions">
+      <button id="btnAwake" class="ghost" aria-label="Scherm aan houden"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v18H7zM11 18h2"/></svg></button>
       <button id="btnPause" class="ghost">Pauze</button>
       <button id="btnFollow" class="ghost on">Volgen</button>
       <button id="btnCompass" class="ghost">Kompas</button>
@@ -73,10 +74,10 @@
 
   <div id="infoDlg" class="modal hidden"><div class="modal-card" style="padding:20px">
     <h2>Dwaalspoor</h2>
-    <p class="muted">Versie 1.9.0</p>
+    <p class="muted">Versie 1.10.0</p>
     <p>Routes en kaarten komen van OpenStreetMap en van de Dwaalspoor-gemeenschap.</p>
     <p>Startpunten zijn een schatting. Volg ter plaatse de wegwijzers.</p>
-    <p>Meer GPX-bestanden vind je op <a href="https://www.wandelknooppunt.be" target="_blank" rel="noopener">wandelknooppunt.be</a>, <a href="https://www.routen.be" target="_blank" rel="noopener">routen.be</a> en <a href="https://www.wandeleninlimburg.be/nl/routes/" target="_blank" rel="noopener">wandeleninlimburg.be</a>. Open ze via Ontdek.</p>
+    <p class="legend"><svg class="ic" viewBox="0 0 24 24"><path d="M12 21s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12zM12 7v4M10 9h4"/></svg> Startpunten van bewegwijzerde wandelroutes</p>
     <button class="primary" data-close>Sluiten</button>
   </div></div>
 
@@ -198,7 +199,6 @@
     <div class="panel hidden" id="tab-record">
       
       <button id="btnRecord" class="wide primary big">Start opname</button>
-      <p class="hint small"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v18H7zM11 18h2"/></svg> Scherm aan houden</p>
     </div>
   </section>
 

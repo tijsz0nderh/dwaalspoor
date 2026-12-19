@@ -183,13 +183,13 @@ function removeThin(coords, maxLen = 800) {
     const xy = coords.slice(i, j + 1).map((c) => [(c[1] - coords[i][1]) * k, (c[0] - coords[i][0]) * 111320]);
     let a = 0;
     xy.forEach((p, n) => { const q = xy[(n + 1) % xy.length]; a += p[0] * q[1] - q[0] * p[1]; });
-    return Math.abs(a / 2) / (cum[j] - cum[i]) < 8;
+    return Math.abs(a / 2) / (cum[j] - cum[i]) < 20;
   };
   for (let i = 0; i < coords.length; i++) {
     out.push(coords[i]);
     let end = i;
     for (let j = i + 2; j < coords.length && cum[j] - cum[i] <= Math.min(maxLen, 0.6 * cum[cum.length - 1]); j++)
-      if (cum[j] - cum[i] > 20 && haversine(coords[i], coords[j]) < 8 && thin(i, j)) end = j;
+      if (cum[j] - cum[i] > 20 && haversine(coords[i], coords[j]) < 30 && thin(i, j)) end = j;
     i = end;
   }
   return out;

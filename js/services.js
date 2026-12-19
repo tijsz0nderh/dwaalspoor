@@ -267,6 +267,7 @@ export function summarize(coords) {
 
 // Startpunten (schatting): parking of vertrekpunt vlak bij een lokale bewegwijzerde route.
 export async function findStarts(b) {
+  b = b.pad(-0.15);
   const box = `${b.getSouth()},${b.getWest()},${b.getNorth()},${b.getEast()}`;
   const q = `[out:json][timeout:25];relation["type"="route"]["route"~"^(hiking|foot|walking)$"]["network"="lwn"](${box});out geom 60;(node["highway"="trailhead"](${box});nwr["amenity"="parking"]["access"!~"^(private|no)$"](${box}););out center 400;`;
   const els = (await overpass(q)).elements || [];

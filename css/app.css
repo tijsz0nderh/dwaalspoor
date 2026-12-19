@@ -315,3 +315,12 @@ body.peeking .sheet { visibility: hidden; }
 input, select, textarea { accent-color: #f5a81f; }
 #genGo { background: #f5a81f; border-color: #f5a81f; color: #33301f; }
 input[type=range], input[type=checkbox] { accent-color: #f5a81f !important; }
+
+/* ---------- 1.10 ---------- */
+#wx, #peek, .round, #toast { background: rgba(78,107,102,.82) !important; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); color: #fff; }
+#peek { background: rgba(45,52,48,.86) !important; }
+.leaflet-popup-content-wrapper { background: rgba(45,52,48,.88); color: #f0e2da; backdrop-filter: blur(6px); }
+body:not(.drawing) .sheet[data-size="min"] #homeBar { border: 2px solid #f0e2da; }
+li.armed { background: rgba(194,90,67,.25); }
+#btnAwake.on { background: #f5a81f; color: #33301f; }
+.legend { display: flex; gap: 8px; align-items: center; }
