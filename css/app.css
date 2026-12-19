@@ -324,3 +324,14 @@ body:not(.drawing) .sheet[data-size="min"] #homeBar { border: 2px solid #f0e2da;
 li.armed { background: rgba(194,90,67,.25); }
 #btnAwake.on { background: #f5a81f; color: #33301f; }
 .legend { display: flex; gap: 8px; align-items: center; }
+
+/* ---------- 1.10.1: doorzichtige vensters met blur ---------- */
+:root { --glass: rgba(78,107,102,.38); --glass-dark: rgba(35,40,37,.42); --blur: blur(12px) saturate(1.2); }
+body:not(.drawing) .sheet[data-size="min"] #homeBar,
+#wx, #navBar, .map-tools .round, .round, #btnNear, #toast, #peekBack {
+  background: var(--glass) !important; -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+body:not(.drawing) .sheet[data-size="min"] #homeBar { background: var(--leaf), var(--glass) !important; background-size: 40px 40px, auto !important; }
+#peek, #navBar { background: var(--glass-dark) !important; -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); color: #f0e2da; }
+#peek { overflow: hidden; }
+.leaflet-popup-content-wrapper { background: var(--glass-dark) !important; -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+.leaflet-popup-tip { background: var(--glass-dark) !important; }

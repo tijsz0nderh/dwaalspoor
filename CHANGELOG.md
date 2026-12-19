@@ -1,5 +1,8 @@
 # Wijzigingen
 
+## 1.10.1
+- Vensters op de kaart zijn doorzichtig met blur.
+
 ## 1.10.0
 - Hervatten met lopende wandeling zoomt naar je locatie.
 - Routekeuze blijft staan; oude routes verdwijnen bij nieuw zoeken.
