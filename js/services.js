@@ -269,18 +269,29 @@ export function summarize(coords) {
 export async function findStarts(b) {
   b = b.pad(-0.15);
   const box = `${b.getSouth()},${b.getWest()},${b.getNorth()},${b.getEast()}`;
-  const q = `[out:json][timeout:25];relation["type"="route"]["route"~"^(hiking|foot|walking)$"]["network"="lwn"](${box});out geom 60;(node["highway"="trailhead"](${box});nwr["amenity"="parking"]["access"!~"^(private|no)$"](${box}););out center 400;`;
+  // Enkel parkings vlak bij de routes zelf ophalen: veel lichter dan alle parkings van het gebied.
+  const q = `[out:json][timeout:25];
+rel["type"="route"]["route"~"^(hiking|foot|walking)$"]["network"="lwn"](${box})->.r;
+(nwr(around.r:120)["amenity"="parking"]["access"!~"^(private|no)$"];node(around.r:120)["highway"="trailhead"];)->.s;
+.r out geom qt 60;
+.s out center qt 300;`;
   const els = (await overpass(q)).elements || [];
-  const spots = els.filter((e) => e.type !== "relation" || !e.members).map((e) => ({ pos: [e.lat ?? e.center?.lat, e.lon ?? e.center?.lon], trail: e.tags?.highway === "trailhead", routes: [] })).filter((s) => s.pos[0] != null);
+  const spots = els.filter((e) => !e.members).map((e) => ({ pos: [e.lat ?? e.center?.lat, e.lon ?? e.center?.lon], trail: e.tags?.highway === "trailhead", routes: [] })).filter((s) => s.pos[0] != null);
+  const fallback = [];
   for (const r of els.filter((e) => e.members)) {
     const lines = r.members.filter((m) => m.geometry).map((m) => m.geometry.filter(Boolean).map((p) => [p.lat, p.lon]));
+    if (!lines.length || !lines[0].length) continue;
     const near = spots.filter((s) => lines.some((l) => l.some((p) => haversine(s.pos, p) < 150)));
-    const best = near.find((s) => s.trail) || near.sort((x, y) => y.routes.length - x.routes.length)[0];
-    if (!best) continue;
+    let best = near.find((s) => s.trail) || near.sort((x, y) => y.routes.length - x.routes.length)[0];
+    if (!best) { // geen parking gevonden: neem het beginpunt van de route zelf
+      const start = lines[0][0];
+      best = fallback.find((s) => haversine(s.pos, start) < 100);
+      if (!best) { best = { pos: start, trail: false, routes: [] }; fallback.push(best); }
+    }
     const t = r.tags || {};
     const tagged = parseFloat(String(t.distance || "").replace(",", "."));
     const meters = tagged ? tagged * 1000 : lines.reduce((sum, l) => sum + l.slice(1).reduce((d, p, i) => d + haversine(l[i], p), 0), 0);
     if (meters >= 1000) best.routes.push({ symbol: t["osmc:symbol"], name: t.name || t.ref || "Wandelroute", color: t.colour || (t["osmc:symbol"] || "").split(":")[0] || "#4e6b66", km: meters / 1000, lines });
   }
-  return spots.filter((s) => s.routes.length);
+  return [...spots, ...fallback].filter((s) => s.routes.length);
 }

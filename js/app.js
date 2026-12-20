@@ -20,7 +20,7 @@ function toast(msg, ms = 3200) {
 }
 
 // ------------------------------------------------------------------ kaart
-const map = L.map("map", { zoomControl: false, attributionControl: true, tap: true })
+const map = L.map("map", { zoomControl: false, attributionControl: true, tap: true, rotate: true, bearing: 0, touchRotate: false, shiftKeyRotate: false, rotateControl: false })
   .setView([CFG.startView.lat, CFG.startView.lon], CFG.startView.zoom);
 map.attributionControl.setPrefix(false);
 map.attributionControl.setPosition("topleft");
@@ -92,7 +92,7 @@ function startWatch() {
       if (err.code === 1) toast("Geef Dwaalspoor toegang tot je locatie (Instellingen › Privacy › Locatievoorzieningen).", 6000);
       else toast("GPS-signaal zoeken…");
     },
-    { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 }
+    { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 }
   );
 }
 
@@ -127,6 +127,8 @@ function showPeek(isGen) {
   $("peekMeta").textContent = `${G.km(dist)} km · ${G.duration(G.estimate(dist, up || 0, CFG))}${up ? ` · ↑ ${up} m` : ""}${isGen && v.stats.unpaved != null ? ` · ${pct(v.stats.unpaved)} onverhard` : ""}`;
   $("peekPrev").hidden = $("peekNext").hidden = (isGen ? gen.list.length : siblings().length) < 2;
   $("peek").classList.remove("hidden"); document.body.classList.add("peeking");
+  const c = isGen ? v.coords : current.coords;
+  if (c?.length > 1) map.fitBounds(G.bounds(c), { padding: [30, 30], paddingBottomRight: [30, 190], maxZoom: 17 });
 }
 const siblings = () => { const l = results.filter(passes); return l.includes(current) ? l : []; };
 function stepGen(d) {
@@ -256,7 +258,7 @@ function routeItem(r) {
     r.source === "community" ? "gemeenschap" : r.source === "osm" ? "OpenStreetMap" : ""
   ].filter(Boolean).join(" · ");
   const sw = r.color ? `<i class="sw" style="background:${esc(r.color)}"></i>` : '<i class="sw"></i>';
-  return `<li><button class="item" data-id="${esc(r.id)}">${sw}<span><b>${esc(r.name)}</b><small>${esc(meta)}</small></span></button></li>`;
+  return `<li><button class="item" data-id="${esc(r.id)}">${sw}<span><b>${esc(r.name)}</b><small>${esc(meta)}</small></span></button><button class="del-x" data-del="${esc(r.id)}" aria-label="Verwijderen"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button></li>`;
 }
 
 function renderResults() {
@@ -930,7 +932,7 @@ async function loadNodes() {
         .bindPopup(box, { autoPan: false, maxHeight: 260 }).addTo(nodeLayer);
     }
     if (!starts.length) toast("Geen startpunten hier");
-  } catch { nodesKey = ""; toast("Laden mislukt"); }
+  } catch (e) { nodesKey = ""; toast("Startpunten laden lukt niet. De kaartserver is druk, probeer zo opnieuw."); }
   finally { $("btnNodes").classList.remove("loading"); }
 }
 
@@ -1024,7 +1026,7 @@ const tracker = {
     this.timer = setInterval(() => this.tick(), 1000);
     this.keepAwake();
     unlockAudio();
-    if (me.pos) { map.setView(me.pos, 16); this.onFix({ coords: { latitude: me.pos[0], longitude: me.pos[1], accuracy: me.acc || 30, altitude: me.pos[2] }, timestamp: Date.now() }); }
+    if (me.pos) { map.setView(me.pos, 17); this.onFix({ coords: { latitude: me.pos[0], longitude: me.pos[1], accuracy: me.acc || 30, altitude: me.pos[2] }, timestamp: Date.now() }); }
     toast(this.route ? "Route gestart. Veel wandelplezier!" : "Opname gestart.");
     this.persist();
   },
@@ -1040,9 +1042,16 @@ const tracker = {
 
   onFix(p) {
     if (!this.active) return;
-    const pos = [p.coords.latitude, p.coords.longitude, p.coords.altitude ?? undefined];
+    const raw = [p.coords.latitude, p.coords.longitude, p.coords.altitude ?? undefined];
+    const acc = p.coords.accuracy || 30;
+    // Gemiddelde van de laatste fixes, nauwkeurige fixes tellen zwaarder mee.
+    if (acc <= 100) { this.buf = [...(this.buf || []).slice(-2), { pos: raw, acc }]; }
+    const w = (this.buf || []).map((f) => 1 / (f.acc * f.acc)), sw = w.reduce((x, y) => x + y, 0);
+    const pos = sw ? [0, 1].map((k) => (this.buf || []).reduce((s, f, i) => s + f.pos[k] * w[i], 0) / sw).concat(raw[2]) : raw;
+    this.acc = acc;
+    this.updateBearing(pos);
     if (this.follow) map.panTo(pos, { animate: true });
-    if (this.route) this.guide(pos);
+    if (this.route && acc <= 100) this.guide(pos);
     if (this.paused || (p.coords.accuracy || 0) > 50) return;
     const last = this.track[this.track.length - 1];
     const now = p.timestamp || Date.now();
@@ -1062,9 +1071,24 @@ const tracker = {
     if (this.track.length % 10 === 0) this.persist();
   },
 
+  updateBearing(pos) {
+    const prev = this.lastBearingPos;
+    if (!prev) { this.lastBearingPos = pos; return; }
+    if (G.haversine(prev, pos) < 8) return;
+    const f1 = (prev[0] * Math.PI) / 180, f2 = (pos[0] * Math.PI) / 180, dl = ((pos[1] - prev[1]) * Math.PI) / 180;
+    const target = (Math.atan2(Math.sin(dl) * Math.cos(f2), Math.cos(f1) * Math.sin(f2) - Math.sin(f1) * Math.cos(f2) * Math.cos(dl)) * 180 / Math.PI + 360) % 360;
+    this.lastBearingPos = pos;
+    this.heading = this.heading == null ? target : this.heading + ((((target - this.heading) % 360) + 540) % 360 - 180) * 0.4;
+    if (localStorage.getItem("orient") === "heading") map.setBearing((360 - this.heading) % 360);
+  },
   guide(pos) {
     const r = this.route;
-    const n = G.nearestOnLine(r.coords, this.cum, pos, this.hint);
+    const tol = Math.max(CFG.offRouteMeters, Math.min(120, 1.5 * (this.acc || 0)));
+    let n = G.nearestOnLine(r.coords, this.cum, pos, this.hint);
+    if (n.dist > tol) { // misschien staat de zoekhulp verkeerd: zoek over de hele route, maar niet ver terug
+      const all = G.nearestOnLine(r.coords, this.cum, pos);
+      if (all.dist < n.dist && all.along >= this.maxAlong - 100) n = all;
+    }
     const startDist = G.haversine(pos, r.coords[0]);
     // Nog niet aan de start? Toon een lijn naar het startpunt.
     if (this.maxAlong < 50 && startDist > 150 && n.dist > 60) {
@@ -1076,17 +1100,17 @@ const tracker = {
     if (this.startLine) { trackLayer.removeLayer(this.startLine); this.startLine = null; }
     this.hint = n.index;
     // Terug op de route na een afwijking? Ga verder vanaf hier, niet vanaf het oude punt.
-    if (this.offAlerted && n.dist <= CFG.offRouteMeters) {
-      const i = this.cum.findIndex((d, k) => d >= this.maxAlong - 30 && G.haversine(pos, r.coords[k]) <= CFG.offRouteMeters);
+    if (this.offAlerted && n.dist <= tol) {
+      const i = this.cum.findIndex((d, k) => d >= this.maxAlong - 30 && G.haversine(pos, r.coords[k]) <= tol);
       if (i >= 0) { this.maxAlong = this.cum[i]; this.hint = i; n.along = this.cum[i]; }
     }
     // Vooruitgang enkel aanvaarden als ze geloofwaardig is (voorkomt sprongen bij lussen of heen-en-terug).
-    if (n.along > this.maxAlong && n.dist < CFG.offRouteMeters && (this.maxAlong < 50 || n.along - this.maxAlong < 400)) this.maxAlong = n.along;
+    if (n.along > this.maxAlong && n.dist < tol && (this.maxAlong < 50 || n.along - this.maxAlong < 400)) this.maxAlong = n.along;
     else if (n.along - this.maxAlong >= 400) this.hint = G.nearestOnLine(r.coords, this.cum, pos, Math.max(0, this.hintFor(this.maxAlong))).index;
 
-    if (n.dist > CFG.offRouteMeters) {
+    if (n.dist > tol) {
       this.offCount++;
-      if (this.offCount >= 3) {
+      if (this.offCount >= 5 && (this.acc || 0) <= 50) {
         this.alert(`Je bent ${Math.round(n.dist)} m van de route afgeweken`, "warn");
         if (!this.offAlerted) { this.offAlerted = true; signal("Let op, je loopt verkeerd. Volg de gele lijn."); }
         this.showWayBack(pos);
@@ -1265,14 +1289,14 @@ function signal(text, good = false) {
     tracker.trackLine.setLatLngs(act.track);
     tracker.lastFixTime = Date.now();
     toast("Je onderbroken wandeling loopt verder.", 4500);
-    navigator.geolocation.getCurrentPosition((p) => { updateMe(p); map.setView(me.pos, 16, { animate: false }); }, () => {}, { enableHighAccuracy: true, timeout: 10000 });
+    navigator.geolocation.getCurrentPosition((p) => { updateMe(p); map.setView(me.pos, 17, { animate: false }); }, () => {}, { enableHighAccuracy: true, timeout: 10000 });
   }
   // Start de GPS meteen als die al toegelaten is.
   try {
     const st = await navigator.permissions?.query({ name: "geolocation" });
     if (st && st.state === "granted") {
       startWatch();
-      navigator.geolocation.getCurrentPosition((p) => { updateMe(p); map.setView(me.pos, tracker.active ? 16 : 14); }, () => {}, { enableHighAccuracy: true, timeout: 10000 });
+      navigator.geolocation.getCurrentPosition((p) => { updateMe(p); map.setView(me.pos, tracker.active ? 17 : 14); }, () => {}, { enableHighAccuracy: true, timeout: 10000 });
     }
   } catch {}
   renderMine();
@@ -1395,3 +1419,24 @@ $("btnAwake").onclick = () => {
   });
   list.addEventListener("click", (e) => { if (armed) e.stopPropagation(); }, true);
 })();
+
+$("myRoutes").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-del]"); if (!b) return;
+  e.stopPropagation();
+  if (!b.dataset.armed) { b.dataset.armed = "1"; b.classList.add("armed"); setTimeout(() => { delete b.dataset.armed; b.classList.remove("armed"); }, 3000); toast("Tik nogmaals om te verwijderen"); return; }
+  await store.del("routes", b.dataset.del); renderMine(); toast("Verwijderd");
+}, true);
+
+// Kaart: noorden boven of draaien met je looprichting.
+function applyOrient() {
+  const heading = localStorage.getItem("orient") === "heading";
+  $("btnOrient").classList.toggle("on", heading);
+  if (!heading) map.setBearing(0);
+  else if (tracker.heading != null) map.setBearing((360 - tracker.heading) % 360);
+}
+$("btnOrient").onclick = () => {
+  const heading = localStorage.getItem("orient") === "heading";
+  localStorage.setItem("orient", heading ? "north" : "heading");
+  applyOrient(); toast(heading ? "Noorden boven" : "Kaart draait mee");
+};
+$("btnOrient").classList.toggle("on", localStorage.getItem("orient") === "heading");

@@ -1,9 +1,9 @@
 // Service worker: app werkt offline, bekeken kaarttegels blijven bewaard.
-const VERSION = "wandelvrij-1.10.1";
+const VERSION = "wandelvrij-1.11.0";
 const APP = [
   "./", "index.html", "manifest.webmanifest", "css/app.css",
   "js/config.js", "js/app.js", "js/geo.js", "js/gpx.js", "js/store.js", "js/services.js", "js/generator.js",
-  "vendor/leaflet/leaflet.js", "vendor/leaflet/leaflet.css",
+  "vendor/leaflet/leaflet.js", "vendor/leaflet-rotate/leaflet-rotate.js", "vendor/leaflet/leaflet.css",
   "icons/icon-192.png", "icons/apple-touch-icon.png", "fonts/nunito.woff2"
 ];
 const TILE_CACHE = "wandelvrij-tiles";

@@ -1,5 +1,10 @@
 # Wijzigingen
 
+## 1.11.0
+- Nauwkeuriger volgen: GPS-gemiddelde, ruimere marge bij slecht signaal, minder valse meldingen.
+- Meer ingezoomd tijdens het wandelen; hele route in beeld bij kiezen.
+- Kaart draait mee of noorden boven; verwijderknop bij bewaarde routes.
+
 ## 1.10.1
 - Vensters op de kaart zijn doorzichtig met blur.
 

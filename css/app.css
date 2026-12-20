@@ -335,3 +335,10 @@ body:not(.drawing) .sheet[data-size="min"] #homeBar { background: var(--leaf), v
 #peek { overflow: hidden; }
 .leaflet-popup-content-wrapper { background: var(--glass-dark) !important; -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
 .leaflet-popup-tip { background: var(--glass-dark) !important; }
+
+/* ---------- 1.11 ---------- */
+#myRoutes li { display: flex; gap: 8px; align-items: stretch; }
+#myRoutes li > .item { flex: 1; min-width: 0; }
+.del-x { flex: none; width: 48px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+.del-x.armed { background: #9e5a43; color: #fff; }
+#btnOrient.on { background: #f5a81f; color: #33301f; }
