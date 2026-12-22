@@ -295,3 +295,13 @@ rel["type"="route"]["route"~"^(hiking|foot|walking)$"]["network"="lwn"](${box})-
   }
   return [...spots, ...fallback].filter((s) => s.routes.length);
 }
+
+// Parkeerplaatsen binnen 250 m van een route.
+export async function parkingNear(coords) {
+  const lat = coords.map((c) => c[0]), lon = coords.map((c) => c[1]);
+  const box = `${Math.min(...lat) - 0.003},${Math.min(...lon) - 0.004},${Math.max(...lat) + 0.003},${Math.max(...lon) + 0.004}`;
+  const data = await overpass(`[out:json][timeout:20];nwr["amenity"="parking"]["access"!~"^(private|no)$"](${box});out center 300;`);
+  const step = Math.max(1, Math.floor(coords.length / 400)), sample = coords.filter((_, i) => i % step === 0);
+  return (data.elements || []).map((e) => ({ lat: e.lat ?? e.center?.lat, lon: e.lon ?? e.center?.lon, name: e.tags?.name || "Parking" }))
+    .filter((p) => p.lat != null && sample.some((c) => haversine(c, [p.lat, p.lon]) < 250));
+}

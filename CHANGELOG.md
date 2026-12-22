@@ -1,5 +1,10 @@
 # Wijzigingen
 
+## 1.12.0
+- Gewandelde routes verwijderen; bewegwijzerde routes aantikken met keuzelijst.
+- Volgen houdt rekening met je looprichting: aan de andere kant van de straat tellen mee.
+- Parkings bij de route en startpunt verplaatsen; knop om de route van de kaart te halen.
+
 ## 1.11.0
 - Nauwkeuriger volgen: GPS-gemiddelde, ruimere marge bij slecht signaal, minder valse meldingen.
 - Meer ingezoomd tijdens het wandelen; hele route in beeld bij kiezen.

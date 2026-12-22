@@ -496,7 +496,7 @@ let pickTarget = null; // "start" | "end" tijdens "kies op kaart"
 map.on("click", (e) => {
   const p = [e.latlng.lat, e.latlng.lng];
   if (pickTarget) { setGenPoint(pickTarget, p, "Punt op de kaart"); return; }
-  if (tracker.active) return;
+  if (tracker.active || pickRouteStart) return;
   if (activeTab === "plan" && planMode === "draw") { addPlanPoint(p); return; }
   routesAtTap(e);
 });
@@ -508,19 +508,21 @@ async function routesAtTap(e) {
   tapBusy = true;
   const z = map.getZoom();
   const mPerPx = (40075016 * Math.cos((e.latlng.lat * Math.PI) / 180)) / 2 ** (z + 8);
+  const busyTimer = setTimeout(() => $("busy").classList.remove("hidden"), 350);
   try {
-    const found = await S.routesAt(e.latlng.lat, e.latlng.lng, Math.min(150, Math.max(8, mPerPx * 14)));
+    const found = await S.routesAt(e.latlng.lat, e.latlng.lng, Math.min(150, Math.max(15, mPerPx * 20)));
     if (!found.length) return;
     if (found.length === 1) { openDetail(found[0]); return; }
-    results = found;
-    filter = "all";
-    document.querySelectorAll("#filterChips .chip").forEach((x) => x.classList.toggle("on", x.dataset.f === "all"));
-    document.querySelector('.tabs [data-tab="discover"]').click();
-    renderResults();
-    $("discoverHint").textContent = `${found.length} routes lopen over deze plek. Kies er een:`;
-    setSheet("mid");
-  } catch { /* geen verbinding: stil negeren */ }
-  finally { tapBusy = false; }
+    const box = document.createElement("div"); box.className = "start-list";
+    for (const r of found) {
+      const btn = document.createElement("button");
+      btn.innerHTML = `${trailSign(r)}<span>${esc(r.name)}</span><b>${G.km(r.distance)} km</b>`;
+      btn.onclick = () => { map.closePopup(); openDetail(r); };
+      box.append(btn);
+    }
+    L.popup({ autoPan: false, maxHeight: 260, className: "" }).setLatLng(e.latlng).setContent(box).openOn(map);
+  } catch { toast("Route zoeken lukt niet. Probeer zo opnieuw."); }
+  finally { clearTimeout(busyTimer); $("busy").classList.add("hidden"); tapBusy = false; }
 }
 
 // Punten staan in volgorde in plan.pts; bij een lus loopt het laatste stuk terug naar het eerste.
@@ -943,7 +945,7 @@ async function renderMine() {
   hikes.sort((a, b) => b.created - a.created);
   $("myRoutes").innerHTML = routes.length ? routes.map(routeItem).join("") : '<li class="empty">Nog geen bewaarde routes. Bewaar er een uit Ontdek, plan er zelf een of importeer een GPX.</li>';
   $("myHikes").innerHTML = hikes.length
-    ? hikes.map((h) => `<li><button class="item" data-hike="${esc(h.id)}"><i class="sw hike"></i><span><b>${esc(h.name)}</b><small>${new Date(h.created).toLocaleDateString("nl-BE", { day: "numeric", month: "short", year: "numeric" })} · ${G.km(h.distance)} km · ${G.duration(h.moving)}</small></span></button></li>`).join("")
+    ? hikes.map((h) => `<li><button class="item" data-hike="${esc(h.id)}"><i class="sw hike"></i><span><b>${esc(h.name)}</b><small>${new Date(h.created).toLocaleDateString("nl-BE", { day: "numeric", month: "short", year: "numeric" })} · ${G.km(h.distance)} km · ${G.duration(h.moving)}</small></span></button><button class="del-x" data-delhike="${esc(h.id)}" aria-label="Verwijderen"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button></li>`).join("")
     : '<li class="empty">Hier verschijnen je wandelingen zodra je er een volgt of opneemt.</li>';
   const now = new Date();
   const thisYear = hikes.filter((h) => new Date(h.created).getFullYear() === now.getFullYear());
@@ -1083,11 +1085,20 @@ const tracker = {
   },
   guide(pos) {
     const r = this.route;
-    const tol = Math.max(CFG.offRouteMeters, Math.min(120, 1.5 * (this.acc || 0)));
+    let tol = Math.max(CFG.offRouteMeters, Math.min(120, 1.5 * (this.acc || 0)));
     let n = G.nearestOnLine(r.coords, this.cum, pos, this.hint);
     if (n.dist > tol) { // misschien staat de zoekhulp verkeerd: zoek over de hele route, maar niet ver terug
       const all = G.nearestOnLine(r.coords, this.cum, pos);
       if (all.dist < n.dist && all.along >= this.maxAlong - 100) n = all;
+    }
+    // Loop je in de richting van de route, dan mag je ruimer naast de lijn lopen
+    // (andere kant van de straat, slecht GPS-signaal). Tegen de richting in niet.
+    if (this.heading != null && n.index < r.coords.length - 1) {
+      const a = r.coords[n.index], b = r.coords[Math.min(n.index + 4, r.coords.length - 1)];
+      const f1 = (a[0] * Math.PI) / 180, f2 = (b[0] * Math.PI) / 180, dl = ((b[1] - a[1]) * Math.PI) / 180;
+      const routeBearing = (Math.atan2(Math.sin(dl) * Math.cos(f2), Math.cos(f1) * Math.sin(f2) - Math.sin(f1) * Math.cos(f2) * Math.cos(dl)) * 180 / Math.PI + 360) % 360;
+      const diff = Math.abs((((this.heading - routeBearing) % 360) + 540) % 360 - 180);
+      if (diff < 50) tol = Math.min(100, Math.max(tol, 2.5 * CFG.offRouteMeters));
     }
     const startDist = G.haversine(pos, r.coords[0]);
     // Nog niet aan de start? Toon een lijn naar het startpunt.
@@ -1440,3 +1451,54 @@ $("btnOrient").onclick = () => {
   applyOrient(); toast(heading ? "Noorden boven" : "Kaart draait mee");
 };
 $("btnOrient").classList.toggle("on", localStorage.getItem("orient") === "heading");
+
+$("myHikes").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-delhike]"); if (!b) return;
+  e.stopPropagation();
+  if (!b.dataset.armed) { b.dataset.armed = "1"; b.classList.add("armed"); setTimeout(() => { delete b.dataset.armed; b.classList.remove("armed"); }, 3000); toast("Tik nogmaals om te verwijderen"); return; }
+  await store.del("hikes", b.dataset.delhike); renderMine(); toast("Verwijderd");
+}, true);
+
+// Terug/stop: routes van de kaart halen.
+const parkLayer = L.layerGroup().addTo(map);
+let pickRouteStart = false;
+$("peekClose").onclick = () => { parkLayer.clearLayers(); pickRouteStart = false; clearRoutes(); setSheet("min"); };
+
+// Parkeerplaatsen vlak bij de gekozen route.
+$("peekPark").onclick = async () => {
+  if (parkLayer.getLayers().length) { parkLayer.clearLayers(); $("peekPark").classList.remove("on"); return; }
+  const c = peekGen ? gen.list[gen.sel].coords : current?.coords;
+  if (!c) return;
+  $("busy").classList.remove("hidden");
+  try {
+    const spots = await S.parkingNear(c);
+    for (const p of spots) {
+      const box = document.createElement("div"), btn = document.createElement("button");
+      box.innerHTML = `<p><b>${esc(p.name)}</b></p>`;
+      btn.className = "primary"; btn.textContent = "Start hier";
+      btn.onclick = () => { map.closePopup(); setRouteStart([p.lat, p.lon]); };
+      box.append(btn);
+      L.marker([p.lat, p.lon], { icon: L.divIcon({ className: "park", html: "P", iconSize: [32, 32] }) }).bindPopup(box).addTo(parkLayer);
+    }
+    $("peekPark").classList.toggle("on", spots.length > 0);
+    toast(spots.length ? `${spots.length} parkings` : "Geen parkings gevonden");
+  } catch { toast("Parkings zoeken lukt niet."); }
+  finally { $("busy").classList.add("hidden"); }
+};
+
+// Startpunt verplaatsen naar het dichtstbijzijnde punt op de route.
+async function setRouteStart(pos) {
+  if (peekGen) await openGenerated();
+  if (!current) return;
+  const coords = current.coords, cum = G.cumulative(coords);
+  const n = G.nearestOnLine(coords, cum, pos);
+  const i = n.index;
+  if (i <= 0 || i >= coords.length - 1) { toast("Dit is al het startpunt"); return; }
+  const loop = G.haversine(coords[0], coords[coords.length - 1]) < 60;
+  const next = loop ? coords.slice(i).concat(coords.slice(1, i + 1)) : coords.slice(i);
+  const sum = S.summarize(next);
+  await openDetail({ ...current, id: uid(), coords: next, distance: sum.distance, up: sum.up, down: sum.down, loop });
+  toast(loop ? "Start verplaatst" : "Route begint nu hier");
+}
+$("peekPick").onclick = () => { pickRouteStart = !pickRouteStart; $("peekPick").classList.toggle("on", pickRouteStart); if (pickRouteStart) toast("Tik op de kaart waar je start"); };
+map.on("click", (e) => { if (pickRouteStart) { pickRouteStart = false; $("peekPick").classList.remove("on"); setRouteStart([e.latlng.lat, e.latlng.lng]); } });

@@ -21,7 +21,7 @@
     <img src="icons/icon-192.png" alt="" width="128" height="128">
     <b>Dwaalspoor</b>
     <svg class="trail" viewBox="0 0 220 44" aria-hidden="true"><path d="M6 30C30 6 52 44 78 26S104 2 120 16s-8 28-18 14 24-26 46-10 34 14 62-12"/><circle cx="210" cy="10" r="5"/></svg>
-    <small>versie 1.11.0</small>
+    <small>versie 1.12.0</small>
   </div>
   <div id="map" aria-label="Kaart"></div>
 
@@ -75,7 +75,7 @@
 
   <div id="infoDlg" class="modal hidden"><div class="modal-card" style="padding:20px">
     <h2>Dwaalspoor</h2>
-    <p class="muted">Versie 1.11.0</p>
+    <p class="muted">Versie 1.12.0</p>
     <p>Routes en kaarten komen van OpenStreetMap en van de Dwaalspoor-gemeenschap.</p>
     <p>Startpunten zijn een schatting. Volg ter plaatse de wegwijzers.</p>
     <p class="legend"><svg class="ic" viewBox="0 0 24 24"><path d="M12 21s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12zM12 7v4M10 9h4"/></svg> Startpunten van bewegwijzerde wandelroutes</p>
@@ -266,6 +266,11 @@
   <div id="busy" class="hidden" role="status" aria-label="Laden"><i></i></div>
   <div id="peek" class="hidden">
     <button id="peekBack" aria-label="Terug naar het menu"></button>
+    <div class="peek-tools">
+      <button id="peekPark" aria-label="Parkings bij de route">P</button>
+      <button id="peekPick" aria-label="Startpunt kiezen"><svg class="ic" viewBox="0 0 24 24"><path d="M12 21s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12zM12 7v4M10 9h4"/></svg></button>
+      <button id="peekClose" aria-label="Route van de kaart halen"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
     <div class="peek-row">
       <button id="peekPrev" aria-label="Vorige route">‹</button>
       <button id="peekInfo"><b id="peekName"></b><small id="peekMeta"></small></button>

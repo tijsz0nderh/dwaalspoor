@@ -342,3 +342,11 @@ body:not(.drawing) .sheet[data-size="min"] #homeBar { background: var(--leaf), v
 .del-x { flex: none; width: 48px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
 .del-x.armed { background: #9e5a43; color: #fff; }
 #btnOrient.on { background: #f5a81f; color: #33301f; }
+
+/* ---------- 1.12 ---------- */
+#myHikes li { display: flex; gap: 8px; align-items: stretch; }
+#myHikes li > .item { flex: 1; min-width: 0; }
+.peek-tools { display: flex; gap: 8px; justify-content: flex-end; padding: 8px 10px 0; }
+.peek-tools button { width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(78,107,102,.7); color: #fff; font-weight: 800; font-size: 18px; }
+.peek-tools button.on { background: #f5a81f; color: #33301f; }
+.park { display: grid; place-items: center; border-radius: 8px; background: #4e6b66; color: #fff; border: 2px solid #f0e2da; font-weight: 800; }
