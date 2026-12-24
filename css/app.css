@@ -350,3 +350,20 @@ body:not(.drawing) .sheet[data-size="min"] #homeBar { background: var(--leaf), v
 .peek-tools button { width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(78,107,102,.7); color: #fff; font-weight: 800; font-size: 18px; }
 .peek-tools button.on { background: #f5a81f; color: #33301f; }
 .park { display: grid; place-items: center; border-radius: 8px; background: #4e6b66; color: #fff; border: 2px solid #f0e2da; font-weight: 800; }
+
+/* ---------- 1.12: stippelspoor ---------- */
+.trail { width: 230px; }
+.trail path { stroke-width: 5; stroke-dasharray: 0.01 12; stroke-linecap: round; }
+.track-line { stroke: #f5a81f !important; stroke-width: 5px !important; stroke-dasharray: 0.01 11 !important; stroke-linecap: round !important; fill: none; opacity: 1 !important; }
+.me-dot { background: #f5a81f !important; border-color: #f0e2da !important; box-shadow: 0 0 0 4px rgba(245,168,31,.3), 0 2px 6px rgba(0,0,0,.4) !important; }
+.me-arrow { border-bottom-color: #33301f !important; }
+.acc { stroke: #f5a81f !important; fill: #f5a81f !important; fill-opacity: .15 !important; }
+.tabs { border-bottom: 5px dotted #f5a81f; padding-bottom: 6px; }
+.peek-row { border-top: 4px dotted rgba(245,168,31,.75); }
+
+.fb-row { display: flex; gap: 8px; margin: 12px 0; }
+.fb-row button { flex: 1; min-height: 46px; display: flex; gap: 6px; align-items: center; justify-content: center; border: 0; border-radius: 12px; background: #4e6b66; color: #fff; font-weight: 700; }
+.fb-row .hidden { display: none; }
+.trail { width: 310px; }
+.trail path { stroke-width: 3.6; stroke-dasharray: 0.01 8; }
+#splash .trail { margin-top: 10px; }

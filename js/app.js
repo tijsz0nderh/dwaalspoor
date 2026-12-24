@@ -1091,15 +1091,21 @@ const tracker = {
       const all = G.nearestOnLine(r.coords, this.cum, pos);
       if (all.dist < n.dist && all.along >= this.maxAlong - 100) n = all;
     }
-    // Loop je in de richting van de route, dan mag je ruimer naast de lijn lopen
-    // (andere kant van de straat, slecht GPS-signaal). Tegen de richting in niet.
-    if (this.heading != null && n.index < r.coords.length - 1) {
-      const a = r.coords[n.index], b = r.coords[Math.min(n.index + 4, r.coords.length - 1)];
+    // Loop je in de richting van de route (of schuif je steeds verder langs de route op), dan mag je
+    // tot 75 m ernaast zitten: andere kant van de straat, brede weg, GPS-afwijking. Tegen de richting in niet.
+    const heading = this.heading ?? me.heading;
+    if (heading != null && n.index < r.coords.length - 1) {
+      let k = n.index + 1;
+      while (k < r.coords.length - 1 && this.cum[k] - this.cum[n.index] < 25) k++;
+      const a = r.coords[n.index], b = r.coords[k];
       const f1 = (a[0] * Math.PI) / 180, f2 = (b[0] * Math.PI) / 180, dl = ((b[1] - a[1]) * Math.PI) / 180;
       const routeBearing = (Math.atan2(Math.sin(dl) * Math.cos(f2), Math.cos(f1) * Math.sin(f2) - Math.sin(f1) * Math.cos(f2) * Math.cos(dl)) * 180 / Math.PI + 360) % 360;
-      const diff = Math.abs((((this.heading - routeBearing) % 360) + 540) % 360 - 180);
-      if (diff < 50) tol = Math.min(100, Math.max(tol, 2.5 * CFG.offRouteMeters));
+      const diff = Math.abs((((heading - routeBearing) % 360) + 540) % 360 - 180);
+      if (diff <= 70) tol = Math.max(tol, 75);
     }
+    this.fwd = n.along > (this.lastAlong ?? -1e9) + 3 ? (this.fwd || 0) + 1 : 0;
+    this.lastAlong = n.along;
+    if (this.fwd >= 3) tol = Math.max(tol, 75);
     const startDist = G.haversine(pos, r.coords[0]);
     // Nog niet aan de start? Toon een lijn naar het startpunt.
     if (this.maxAlong < 50 && startDist > 150 && n.dist > 60) {
@@ -1502,3 +1508,21 @@ async function setRouteStart(pos) {
 }
 $("peekPick").onclick = () => { pickRouteStart = !pickRouteStart; $("peekPick").classList.toggle("on", pickRouteStart); if (pickRouteStart) toast("Tik op de kaart waar je start"); };
 map.on("click", (e) => { if (pickRouteStart) { pickRouteStart = false; $("peekPick").classList.remove("on"); setRouteStart([e.latlng.lat, e.latlng.lng]); } });
+
+// Feedback en bugmeldingen: GitHub-melding of mail, met versie en toestel erbij (geen locatie).
+(() => {
+  const version = $("infoDlg").querySelector(".muted").textContent.replace("Versie ", "");
+  const info = `\n\n---\nVersie ${version}\nToestel: ${navigator.userAgent}\nSchermgrootte: ${innerWidth}x${innerHeight}`;
+  const text = (kind) => ({ title: kind === "bug" ? "Bug: " : "Idee: ", body: (kind === "bug" ? "Wat ging er mis?\n\nWat deed je net voor het misging?\n\n" : "Mijn idee:\n\n") + info });
+  const send = (kind) => {
+    const t = text(kind), repo = CFG.githubRepo;
+    if (!repo || repo.startsWith("JOUW")) { toast("Feedback is nog niet ingesteld."); return; }
+    open(`https://github.com/${repo}/issues/new?title=${encodeURIComponent(t.title)}&body=${encodeURIComponent(t.body)}&labels=${kind === "bug" ? "bug" : "idee"}`, "_blank", "noopener");
+  };
+  $("fbBug").onclick = () => send("bug");
+  $("fbIdea").onclick = () => send("idea");
+  if (CFG.feedbackEmail) {
+    $("fbMail").classList.remove("hidden");
+    $("fbMail").onclick = () => { const t = text("bug"); location.href = `mailto:${CFG.feedbackEmail}?subject=${encodeURIComponent("Dwaalspoor " + version)}&body=${encodeURIComponent(t.body)}`; };
+  }
+})();

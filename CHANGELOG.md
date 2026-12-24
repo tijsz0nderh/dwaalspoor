@@ -2,7 +2,7 @@
 
 ## 1.12.0
 - Gewandelde routes verwijderen; bewegwijzerde routes aantikken met keuzelijst.
-- Volgen houdt rekening met je looprichting: aan de andere kant van de straat tellen mee.
+- Volgen houdt rekening met je looprichting en voortgang: tot 75 m naast de route telt mee zolang je in de goede richting loopt.
 - Parkings bij de route en startpunt verplaatsen; knop om de route van de kaart te halen.
 
 ## 1.11.0
