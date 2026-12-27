@@ -3,7 +3,7 @@ import * as G from "./geo.js";
 import { parseGPX, toGPX, slug } from "./gpx.js";
 import { store, uid } from "./store.js";
 import * as S from "./services.js";
-import { generate, analyse, score as scoreRoute } from "./generator.js";
+import { generate, analyse, cellSet, similarity, score as scoreRoute } from "./generator.js";
 
 const CFG = window.WANDELVRIJ_CONFIG;
 const $ = (id) => document.getElementById(id);
@@ -26,8 +26,9 @@ map.attributionControl.setPrefix(false);
 map.attributionControl.setPosition("topleft");
 
 const baseLayers = {};
+if (!CFG.baseLayers.some((b) => b.id === "dwaal")) CFG.baseLayers.splice(1, 0, { id: "dwaal", name: "Dwaalspoor (zachte kleuren)", url: CFG.baseLayers[0].url, maxZoom: 19, className: "tiles-dwaal", attribution: CFG.baseLayers[0].attribution });
 for (const b of CFG.baseLayers) {
-  baseLayers[b.id] = L.tileLayer(b.url, { maxZoom: b.maxZoom, subdomains: b.subdomains || "abc", attribution: b.attribution, crossOrigin: true });
+  baseLayers[b.id] = L.tileLayer(b.url, { className: b.className, maxZoom: b.maxZoom, subdomains: b.subdomains || "abc", attribution: b.attribution, crossOrigin: true });
 }
 const trails = L.tileLayer(CFG.trailsOverlay.url, { ...CFG.trailsOverlay, crossOrigin: true });
 let currentBase = "osm";
@@ -809,8 +810,9 @@ function clearForSearch() {
   gen.layer.eachLayer((l) => { if (!Object.values(gen.pins).includes(l)) gen.layer.removeLayer(l); });
   current = null; hidePeek();
 }
-async function runGenerator() {
-  clearForSearch();
+async function runGenerator(more = false) {
+  if (!more) clearForSearch();
+  $("genMore").classList.add("hidden");
   const btn = $("genGo"), status = $("genStatus");
   btn.disabled = true;
   $("genList").innerHTML = "";
@@ -823,14 +825,21 @@ async function runGenerator() {
     const km = loop || $("genDetour").checked ? +$("genKm").value : null;
     if (end && G.haversine(start, end) > 60000) throw new Error("Bestemming ligt te ver (meer dan 60 km).");
     status.textContent = "Routes langs paden zoeken… (dit duurt even)";
-    const list = await generate({ start, end, loop, km, surface: gen.surface, style: gen.style, variants: 4, seed: gen.seed },
-      (n) => { status.textContent = `Routes langs paden zoeken… (${n} berekend)`; });
+    if (more) gen.seed = (gen.seed || 1) + 7;
+    let list = await generate({ start, end, loop, km, surface: gen.surface, style: gen.style, variants: 4, seed: gen.seed, maxSeconds: 25 },
+      (n, total) => { status.textContent = `Routes langs paden zoeken… ${n} van ${total}`; });
+    const timedOut = list.timedOut;
+    if (more && gen.list.length) { // nieuwe varianten toevoegen aan wat er al is
+      const have = gen.list.map((v) => cellSet(v.coords));
+      list = [...gen.list, ...list.filter((v) => !have.some((c) => similarity(c, cellSet(v.coords)) > 0.8))];
+    }
     if (planMode !== "auto") { status.textContent = ""; return; } // intussen gaan tekenen
     if (!list.length) throw new Error("Geen route gevonden. Probeer een andere start of afstand.");
     gen.list = list;
     gen.opts = { start, end, loop, km };
     gen.sel = 0;
-    status.textContent = `${list.length} variant${list.length > 1 ? "en" : ""} gevonden. De beste staat bovenaan. Tik op een variant of op een grijze lijn om te vergelijken.`;
+    status.textContent = timedOut ? `${list.length} route${list.length > 1 ? "s" : ""} gevonden binnen de tijdslimiet.` : `${list.length} route${list.length > 1 ? "s" : ""} gevonden.`;
+    $("genMore").classList.remove("hidden");
     setSheet("mid");
     renderGen(true);
     setTimeout(() => status.scrollIntoView({ block: "start", behavior: "smooth" }), 300);
@@ -1167,7 +1176,7 @@ const tracker = {
     try { path = await S.routeBetween([pos, best]); } catch { path = [pos, best]; }
     if (!this.active || !this.offAlerted || this.backFrom !== from) return;
     if (this.backLine) this.backLine.setLatLngs(path);
-    else this.backLine = L.polyline(path, { color: "#f5a81f", weight: 6, dashArray: "10 8", interactive: false }).addTo(trackLayer);
+    else this.backLine = L.polyline(path, { color: "#f5a81f", weight: 6, dashArray: "0.1 12", lineCap: "round", interactive: false }).addTo(trackLayer);
   },
   hideWayBack() {
     if (this.backLine) trackLayer.removeLayer(this.backLine);
@@ -1383,7 +1392,8 @@ async function loadWeather() {
     $("wx").classList.remove("hidden");
     const from = w.hourly.time.findIndex((x) => x >= w.current.time.slice(0, 13));
     const row = (label, code, temp, rain) => `<div class="wx-row"><span>${label}</span>${wxIcon(code)}<b>${temp}</b><small>${rain ?? "–"}% neerslag</small></div>`;
-    $("wxBody").innerHTML = `<h2>${wxIcon(w.current.weather_code)} ${t}°</h2><p>Wind ${Math.round(w.current.wind_speed_10m)} km/u</p>`
+    const wc = w.current.weather_code, kind = wc >= 51 ? "rain" : wc >= 2 ? "cloud" : "sun";
+    $("wxBody").innerHTML = `<div class="wx-hero ${kind}">${wxIcon(wc)}<div><h2>${t}°</h2><small>Wind ${Math.round(w.current.wind_speed_10m)} km/u</small></div></div>`
       + [0, 2, 4, 6, 8].map((k) => from + k).filter((i) => i >= 0 && w.hourly.time[i]).map((i) => row(w.hourly.time[i].slice(11, 16), w.hourly.weather_code[i], `${Math.round(w.hourly.temperature_2m[i])}°`, w.hourly.precipitation_probability[i])).join("")
       + "<hr>" + w.daily.time.map((day, i) => row(new Date(day).toLocaleDateString("nl-BE", { weekday: "short" }), w.daily.weather_code[i], `${Math.round(w.daily.temperature_2m_min[i])}° / ${Math.round(w.daily.temperature_2m_max[i])}°`, w.daily.precipitation_probability_max[i])).join("");
   } catch { wxAt = null; $("wx").classList.add("hidden"); }
@@ -1526,3 +1536,14 @@ map.on("click", (e) => { if (pickRouteStart) { pickRouteStart = false; $("peekPi
     $("fbMail").onclick = () => { const t = text("bug"); location.href = `mailto:${CFG.feedbackEmail}?subject=${encodeURIComponent("Dwaalspoor " + version)}&body=${encodeURIComponent(t.body)}`; };
   }
 })();
+
+$("genMore").onclick = () => runGenerator(true);
+
+// Schuifbalk als golvende stippellijn.
+document.querySelectorAll('input[type="range"]').forEach((inp) => {
+  const w = document.createElement("div"); w.className = "wave-range";
+  w.innerHTML = `<svg class="wv" viewBox="0 0 360 24" preserveAspectRatio="none" aria-hidden="true"><circle cx="10.0" cy="16.7" r="2.7"/><circle cx="19.8" cy="16.0" r="2.7"/><circle cx="29.3" cy="14.5" r="2.7"/><circle cx="38.8" cy="14.4" r="2.4"/><circle cx="48.0" cy="12.8" r="2.9"/><circle cx="57.6" cy="12.7" r="3.1"/><circle cx="67.5" cy="13.9" r="2.8"/><circle cx="76.6" cy="13.5" r="2.7"/><circle cx="85.5" cy="14.1" r="2.5"/><circle cx="94.5" cy="14.3" r="2.7"/><circle cx="104.2" cy="13.4" r="2.8"/><circle cx="113.6" cy="12.1" r="2.7"/><circle cx="122.8" cy="10.5" r="3.1"/><circle cx="132.5" cy="8.0" r="2.6"/><circle cx="141.6" cy="5.8" r="2.4"/><circle cx="151.3" cy="5.1" r="3.0"/><circle cx="160.6" cy="6.1" r="3.0"/><circle cx="169.5" cy="6.2" r="3.0"/><circle cx="178.9" cy="9.1" r="2.6"/><circle cx="187.8" cy="10.8" r="2.9"/><circle cx="197.0" cy="12.0" r="2.6"/><circle cx="206.9" cy="14.6" r="2.4"/><circle cx="216.0" cy="14.4" r="2.3"/><circle cx="225.7" cy="14.6" r="2.7"/><circle cx="235.1" cy="14.1" r="2.9"/><circle cx="244.1" cy="14.2" r="2.4"/><circle cx="253.4" cy="13.1" r="2.5"/><circle cx="263.3" cy="14.0" r="2.5"/><circle cx="273.1" cy="13.7" r="2.6"/><circle cx="282.8" cy="15.3" r="2.4"/><circle cx="292.7" cy="15.6" r="2.5"/><circle cx="302.4" cy="16.2" r="2.5"/><circle cx="311.4" cy="15.6" r="2.8"/><circle cx="320.5" cy="15.3" r="2.6"/><circle cx="329.9" cy="13.9" r="2.7"/><circle cx="339.3" cy="11.4" r="2.4"/><circle cx="348.4" cy="9.2" r="3.0"/></svg><div class="wv-fill"><svg class="wv" viewBox="0 0 360 24" preserveAspectRatio="none" aria-hidden="true"><circle cx="10.0" cy="16.7" r="2.7"/><circle cx="19.8" cy="16.0" r="2.7"/><circle cx="29.3" cy="14.5" r="2.7"/><circle cx="38.8" cy="14.4" r="2.4"/><circle cx="48.0" cy="12.8" r="2.9"/><circle cx="57.6" cy="12.7" r="3.1"/><circle cx="67.5" cy="13.9" r="2.8"/><circle cx="76.6" cy="13.5" r="2.7"/><circle cx="85.5" cy="14.1" r="2.5"/><circle cx="94.5" cy="14.3" r="2.7"/><circle cx="104.2" cy="13.4" r="2.8"/><circle cx="113.6" cy="12.1" r="2.7"/><circle cx="122.8" cy="10.5" r="3.1"/><circle cx="132.5" cy="8.0" r="2.6"/><circle cx="141.6" cy="5.8" r="2.4"/><circle cx="151.3" cy="5.1" r="3.0"/><circle cx="160.6" cy="6.1" r="3.0"/><circle cx="169.5" cy="6.2" r="3.0"/><circle cx="178.9" cy="9.1" r="2.6"/><circle cx="187.8" cy="10.8" r="2.9"/><circle cx="197.0" cy="12.0" r="2.6"/><circle cx="206.9" cy="14.6" r="2.4"/><circle cx="216.0" cy="14.4" r="2.3"/><circle cx="225.7" cy="14.6" r="2.7"/><circle cx="235.1" cy="14.1" r="2.9"/><circle cx="244.1" cy="14.2" r="2.4"/><circle cx="253.4" cy="13.1" r="2.5"/><circle cx="263.3" cy="14.0" r="2.5"/><circle cx="273.1" cy="13.7" r="2.6"/><circle cx="282.8" cy="15.3" r="2.4"/><circle cx="292.7" cy="15.6" r="2.5"/><circle cx="302.4" cy="16.2" r="2.5"/><circle cx="311.4" cy="15.6" r="2.8"/><circle cx="320.5" cy="15.3" r="2.6"/><circle cx="329.9" cy="13.9" r="2.7"/><circle cx="339.3" cy="11.4" r="2.4"/><circle cx="348.4" cy="9.2" r="3.0"/></svg></div>`;
+  inp.before(w); w.append(inp);
+  const upd = () => w.style.setProperty("--f", (inp.value - inp.min) / (inp.max - inp.min));
+  inp.addEventListener("input", upd); upd();
+});

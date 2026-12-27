@@ -119,32 +119,29 @@ export function bearing(a, b) {
 
 /** Plak losse wegstukken (OSM-relatie) aan elkaar tot één doorlopende lijn. */
 export function chainSegments(segments) {
+  // Verbind stukken enkel als ze echt op elkaar aansluiten (< 60 m). Geen rechte lijnen over lege stukken:
+  // van losse delen houden we de langste ononderbroken keten.
   const segs = segments.filter((s) => s.length > 1).map((s) => s.slice());
-  if (!segs.length) return [];
-  const near = (a, b) => haversine(a, b) < 25;
-  let line = segs.shift();
-  // Oriënteer het eerste stuk richting het volgende.
-  if (segs.length) {
-    const n = segs[0];
-    const endHits = Math.min(haversine(line[line.length - 1], n[0]), haversine(line[line.length - 1], n[n.length - 1]));
-    const startHits = Math.min(haversine(line[0], n[0]), haversine(line[0], n[n.length - 1]));
-    if (startHits < endHits) line.reverse();
-  }
+  const near = (a, b) => haversine(a, b) < 60;
+  const chains = [];
   while (segs.length) {
-    const end = line[line.length - 1];
-    let bi = -1, rev = false, bd = Infinity;
-    for (let i = 0; i < segs.length; i++) {
-      const s = segs[i];
-      const d1 = haversine(end, s[0]), d2 = haversine(end, s[s.length - 1]);
-      if (d1 < bd) { bd = d1; bi = i; rev = false; }
-      if (d2 < bd) { bd = d2; bi = i; rev = true; }
-      if (bd < 1) break;
+    segs.sort((x, y) => length(y) - length(x));
+    let line = segs.shift(), grew = true;
+    while (grew && segs.length) {
+      grew = false;
+      for (let i = 0; i < segs.length; i++) {
+        const s = segs[i], end = line[line.length - 1], start = line[0];
+        if (near(end, s[0])) line = line.concat(s.slice(1));
+        else if (near(end, s[s.length - 1])) line = line.concat(s.slice(0, -1).reverse());
+        else if (near(start, s[s.length - 1])) line = s.slice(0, -1).concat(line);
+        else if (near(start, s[0])) line = s.slice(1).reverse().concat(line);
+        else continue;
+        segs.splice(i, 1); grew = true; break;
+      }
     }
-    const s = segs.splice(bi, 1)[0];
-    if (rev) s.reverse();
-    line = line.concat(near(end, s[0]) ? s.slice(1) : s);
+    chains.push(line);
   }
-  return line;
+  return chains.sort((x, y) => length(y) - length(x))[0] || [];
 }
 
 export function bounds(coords) {

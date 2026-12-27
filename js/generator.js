@@ -64,8 +64,8 @@ export function score(a, o) {
     else if (o.surface === "unpaved") s += 1.5 * a.unpaved;
     else if (o.surface === "mixed") s += 1.5 * (1 - Math.abs(a.unpaved - 0.5) * 2);
   }
-  if (o.style === "scenic") {
-    if (a.nature != null) s += 1.2 * a.nature - 1.5 * a.busy + 0.3 * a.unpaved;
+  if (o.style === "scenic" || o.style === "nature") {
+    if (a.nature != null) s += (o.style === "nature" ? 2.6 : 1.2) * a.nature - 1.5 * a.busy + 0.3 * a.unpaved;
     s -= 1.2 * a.overlap;
   } else {
     s -= 0.6 * a.overlap;
@@ -76,9 +76,10 @@ export function score(a, o) {
 
 const winding = 1.3; // wandelpaden zijn niet recht
 
-async function refine(build, firstR, target, onTry) {
+async function refine(build, firstR, target, onTry, deadline = Infinity) {
   let r = firstR, best = null;
   for (let i = 0; i < 3; i++) {
+    if (best && Date.now() > deadline) break;
     let route;
     try { route = await routeDetailed(build(r)); } catch { r *= 0.85; continue; }
     onTry && onTry();
@@ -99,8 +100,10 @@ export async function generate(opts, progress = () => {}) {
   const variants = opts.variants || 4;
   const out = [];
   const rnd = mulberry(opts.seed || Date.now());
-  let tries = 0;
-  const tick = () => progress(++tries);
+  const deadline = Date.now() + (opts.maxSeconds || 25) * 1000;
+  let tries = 0, done = 0;
+  const tick = () => ++tries;
+  const run = (tasks) => pool(tasks, 2, deadline, () => progress(++done, variants));
 
   if (opts.loop) {
     const target = opts.km * 1000;
@@ -121,9 +124,9 @@ export async function generate(opts, progress = () => {}) {
         pts.push(opts.start);
         return pts;
       };
-      tasks.push(() => refine(build, target / (winding * perim), target, tick));
+      tasks.push(() => refine(build, target / (winding * perim), target, tick, deadline));
     }
-    for (const route of await pool(tasks, 2)) if (route) out.push(route);
+    for (const route of await run(tasks)) if (route) out.push(route);
   } else {
     const direct = G.haversine(opts.start, opts.end);
     const target = opts.km ? opts.km * 1000 : null;
@@ -132,7 +135,7 @@ export async function generate(opts, progress = () => {}) {
       const tasks = [0, 1, 2, 3].slice(0, Math.max(2, variants)).map((alt) => async () => {
         try { const r = await routeDetailed([opts.start, opts.end], { alt }); tick(); return r; } catch { return null; }
       });
-      for (const r of await pool(tasks, 2)) if (r) out.push(r);
+      for (const r of await run(tasks)) if (r) out.push(r);
     } else {
       // Met omweg: een tussenpunt naast de rechte lijn, links of rechts.
       const brg = G.bearing(opts.start, opts.end);
@@ -143,9 +146,9 @@ export async function generate(opts, progress = () => {}) {
         const along = (rnd() - 0.5) * direct * 0.4;
         const build = (h) => [opts.start, G.destination(G.destination(mid, brg, along), brg + side, h), opts.end];
         const h0 = Math.sqrt(Math.max(0, (target / winding / 2) ** 2 - (direct / 2) ** 2));
-        tasks.push(() => refine(build, h0 * (0.8 + rnd() * 0.4), target, tick));
+        tasks.push(() => refine(build, h0 * (0.8 + rnd() * 0.4), target, tick, deadline));
       }
-      for (const r of await pool(tasks, 2)) if (r) out.push(r);
+      for (const r of await run(tasks)) if (r) out.push(r);
     }
     opts.directMeters = direct * winding;
   }
@@ -161,27 +164,29 @@ export async function generate(opts, progress = () => {}) {
     kept.push({ coords: removeSpurs(r.coords), stats, score: score(stats, o), cells });
   }
   // Bij "mooiste" vallen varianten met veel drukke weg af, als er betere zijn.
-  if (opts.style === "scenic" && kept.some((v) => (v.stats.busy || 0) < 0.1)) kept.splice(0, kept.length, ...kept.filter((v) => (v.stats.busy || 0) < 0.1));
+  if ((opts.style === "scenic" || opts.style === "nature") && kept.some((v) => (v.stats.busy || 0) < 0.1)) kept.splice(0, kept.length, ...kept.filter((v) => (v.stats.busy || 0) < 0.1));
   kept.forEach((k) => delete k.cells);
-  return kept.sort((a, b) => b.score - a.score);
+  kept.sort((a, b) => b.score - a.score);
+  kept.timedOut = Date.now() > deadline;
+  return kept;
 }
 
-function cellSet(c) {
+export function cellSet(c) {
   const s = new Set();
   for (const p of c) s.add(`${Math.round(p[0] / 0.0005)}:${Math.round(p[1] / 0.0008)}`);
   return s;
 }
-function similarity(a, b) {
+export function similarity(a, b) {
   let inter = 0;
   for (const k of a) if (b.has(k)) inter++;
   return inter / Math.max(1, Math.min(a.size, b.size));
 }
 
-async function pool(tasks, n) {
+async function pool(tasks, n, deadline = Infinity, onDone = () => {}) {
   const res = new Array(tasks.length);
   let i = 0;
   await Promise.all(Array.from({ length: Math.min(n, tasks.length) }, async () => {
-    while (i < tasks.length) { const k = i++; res[k] = await tasks[k](); }
+    while (i < tasks.length && Date.now() < deadline) { const k = i++; res[k] = await tasks[k](); onDone(); }
   }));
   return res;
 }

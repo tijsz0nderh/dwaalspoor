@@ -1,5 +1,11 @@
 # Wijzigingen
 
+## 1.13.0
+- Stippelspoor uit eigen tekening; golvende stippellijn als schuifbalk.
+- Natuur-voorkeur, tijdslimiet en "Meer routes zoeken"; startpunten verwijderd.
+- Geen rechte lijnen meer bij bestaande routes; doorzichtige vensters met streepje.
+- Extra kaartlaag "Dwaalspoor" met zachte kleuren.
+
 ## 1.12.0
 - Gewandelde routes verwijderen; bewegwijzerde routes aantikken met keuzelijst.
 - Volgen houdt rekening met je looprichting en voortgang: tot 75 m naast de route telt mee zolang je in de goede richting loopt.
