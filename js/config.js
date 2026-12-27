@@ -1,7 +1,8 @@
 // Wandelvrij – instellingen. Pas dit aan voor je eigen kopie van het project.
 window.WANDELVRIJ_CONFIG = {
   // GitHub-repository waar gemeenschapsroutes worden verzameld ("gebruiker/repo").
-  githubRepo: "JOUW-GEBRUIKERSNAAM/dwaalspoor",
+  githubRepo: "tijsz0nderh/dwaalspoor",
+  feedbackmail: "dwaalspoor.hike@gmail.com",
   githubBranch: "main",
 
   // Startpositie van de kaart als GPS (nog) niet beschikbaar is: Vlaanderen.
