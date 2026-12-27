@@ -401,3 +401,11 @@ body:not(.drawing) .sheet[data-size="min"] #homeBar { background: var(--leaf), v
 .splash-title { display: flex; flex-direction: column; align-items: stretch; }
 .splash-title b { text-align: center; }
 .splash-title .trail { width: 0; min-width: 100%; height: auto; margin-top: 12px; transform: rotate(-2.5deg); transform-origin: center; }
+
+.gpx-import { background: #f5a81f !important; border-color: #f5a81f !important; color: #33301f !important; font-weight: 700; }
+.wide-file { border-style: solid !important; }
+.wave-range { height: 46px; }
+.wave-range .wv { inset: 6px 0; height: 34px; }
+.wave-range input, .wave-range input::-webkit-slider-runnable-track, .wave-range input::-moz-range-track { height: 46px; }
+.wave-range input::-webkit-slider-thumb { margin-top: 9px; transform: translateY(var(--ty, 0px)); }
+.wave-range input::-moz-range-thumb { transform: translateY(var(--ty, 0px)); }
